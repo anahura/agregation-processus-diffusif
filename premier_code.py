@@ -55,8 +55,8 @@ def simulator(grid_size, n_particles):
             #on retourne la grille et les rayons des particules
     return grid, np.array(rayons)
 
-def calcul_dimension_fractale(radii):
-    #on calcule la dimension fractale via la méthode de box-counting
+def dim_masse(radii):
+    #on calcule la dimension fractale via la methode masse-rayon
     rmax = np.max(radii)
     rmin = np.min(radii[radii > 0])
     n_boxes = []
@@ -87,6 +87,28 @@ if __name__ == "__main__":
     grid_size = 101
     n_particles = 10000
     grid, radii = simulator(grid_size, n_particles)
-    dimension_fractale = calcul_dimension_fractale(radii)
+    dimension_fractale = dim_masse(radii)
+    print('D box-counting :', dim_box(grid))
     print(f"Dimension fractale estimée: {dimension_fractale}")
     plot(grid, radii)
+
+# dimension fractale par box-counting
+def dim_box(grille):
+    xs, ys = np.nonzero(grille)
+    x0 = xs.min()
+    y0 = ys.min()
+    cote = max(xs.max() - x0, ys.max() - y0) + 1
+    tailles = []
+    n_boites = []
+    s = 2
+    while s <= cote / 4:
+        boites = set()
+        for i in range(len(xs)):
+            bx = (xs[i] - x0) // s
+            by = (ys[i] - y0) // s
+            boites.add((bx, by))
+        tailles.append(s)
+        n_boites.append(len(boites))
+        s = s * 2
+    coeffs = np.polyfit(np.log(tailles), np.log(n_boites), 1)
+    return -coeffs[0]
