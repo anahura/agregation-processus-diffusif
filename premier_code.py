@@ -1,4 +1,5 @@
 import numpy as np
+import random
 
 def simulator(grid_size, n_particles):
     grid = np.zeros((grid_size, grid_size))
@@ -14,7 +15,7 @@ def simulator(grid_size, n_particles):
         r_kill = 20.0 * r_spawn
         r_kill_sq = r_kill ** 2
         #on tire un angle aléatoire pour la particule
-        theta = np.random.uniform(0, 2 * np.pi)
+        theta = random.uniform(0, 2 * np.pi)
         #on tire un rayon aléatoire pour la particule
         r = r_spawn
         #on calcule les coordonnées de la particule
@@ -26,10 +27,10 @@ def simulator(grid_size, n_particles):
         #on fait bouger la particule jusqu'à ce qu'elle atteigne le centre ou qu'elle sorte de la grille
         while True:
             #on tire un angle aléatoire pour le mouvement de la particule
-            theta = np.random.uniform(0, 2 * np.pi)
+            theta = random.uniform(0, 2 * np.pi)
             # on fait bouger la particule via mouvement brownien (marche aléatoire)
-            x_new = x + np.random.choice([-1, 0, 1])
-            y_new = y + np.random.choice([-1, 0, 1]) #si on fait ca le problème est que 
+            x_new = x + random.randint(-1, 1)
+            y_new = y + random.randint(-1, 1)
             #on vérifie que la particule est dans les limites de la grille
             if x_new < 0 or x_new >= grid_size or y_new < 0 or y_new >= grid_size:
                 break
