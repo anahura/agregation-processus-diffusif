@@ -84,7 +84,7 @@ def plot(grid, radii):
     plt.show()
 
 if __name__ == "__main__":
-    grid_size = 101
+    grid_size = 401
     n_particles = 10000
     grid, radii = simulator(grid_size, n_particles)
     dimension_fractale = dim_masse(radii)
