@@ -5,7 +5,7 @@ def simulator(grid_size, n_particles):
     grid_center = grid_size // 2
     #on place une particule au centre de la grille
     grid[grid_center, grid_center] = 1
-    radii = np.zeros(n_particles, dtype=float)
+    rayons = []
     rmax = 1.0
     #on définit les bords du système
     for i in range(1, n_particles):
@@ -36,8 +36,9 @@ def simulator(grid_size, n_particles):
             #on vérifie si la particule est proche du centre
             if np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2) <= 1.0:
                 grid[x, y] = 1
-                radii[i] = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
-                rmax = max(rmax, radii[i])
+                r_colle = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
+                rayons.append(r_colle)
+                rmax = max(rmax, r_colle)
                 break
             #si la particule touche le cercle de destruction, on l'élimine
             if (x - grid_center) ** 2 + (y - grid_center) ** 2 >= r_kill_sq:
@@ -45,13 +46,14 @@ def simulator(grid_size, n_particles):
             #contact avec le voisin(déjà 1 dans la grille) alors on ajoute 1 à la position d'avant
             if grid[x_new, y_new] == 1:
                 grid[x, y] = 1
-                radii[i] = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
-                rmax = max(rmax, radii[i])
+                r_colle = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
+                rayons.append(r_colle)
+                rmax = max(rmax, r_colle)
                 break
             #on met à jour les coordonnées de la particule
             x, y = x_new, y_new
             #on retourne la grille et les rayons des particules
-    return grid, radii
+    return grid, np.array(rayons)
 
 def calcul_dimension_fractale(radii):
     #on calcule la dimension fractale via la méthode de box-counting
