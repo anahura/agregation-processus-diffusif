@@ -44,8 +44,8 @@ def simulator(grid_size, n_particles):
             #si la particule touche le cercle de destruction, on l'élimine
             if (x - grid_center) ** 2 + (y - grid_center) ** 2 >= r_kill_sq:
                 break
-            #contact avec le voisin(déjà 1 dans la grille) alors on ajoute 1 à la position d'avant
-            if grid[x_new, y_new] == 1:
+            #test des 4 voisins occupes (regle de witten et sander)
+            if grid[x + 1, y] == 1 or grid[x - 1, y] == 1 or grid[x, y + 1] == 1 or grid[x, y - 1] == 1:
                 grid[x, y] = 1
                 r_colle = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
                 rayons.append(r_colle)
