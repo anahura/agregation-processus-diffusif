@@ -13,7 +13,6 @@ def simulator(grid_size, n_particles):
         #cercle d'injection et de desctruction
         r_spawn = rmax + 4.0
         r_kill = 20.0 * r_spawn
-        r_kill_sq = r_kill ** 2
         #on tire un angle aléatoire pour la particule
         theta = random.uniform(0, 2 * np.pi)
         #on tire un rayon aléatoire pour la particule
@@ -41,9 +40,15 @@ def simulator(grid_size, n_particles):
                 rayons.append(r_colle)
                 rmax = max(rmax, r_colle)
                 break
-            #si la particule touche le cercle de destruction, on l'élimine
-            if (x - grid_center) ** 2 + (y - grid_center) ** 2 >= r_kill_sq:
+            d = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
+            if d >= r_kill:
                 break
+            # grand saut de longueur fixe 15 quand on est loin
+            if d - rmax > 15:
+                theta = random.uniform(0, 2 * np.pi)
+                x = int(x + 15 * np.cos(theta))
+                y = int(y + 15 * np.sin(theta))
+                continue
             #test des 4 voisins occupes (regle de witten et sander)
             if grid[x + 1, y] == 1 or grid[x - 1, y] == 1 or grid[x, y + 1] == 1 or grid[x, y - 1] == 1:
                 grid[x, y] = 1
