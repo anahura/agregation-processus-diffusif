@@ -43,11 +43,12 @@ def simulator(grid_size, n_particles):
             d = np.sqrt((x - grid_center) ** 2 + (y - grid_center) ** 2)
             if d >= r_kill:
                 break
-            # grand saut de longueur fixe 15 quand on est loin
-            if d - rmax > 15:
+            # grand saut adaptatif quand on est loin de l'agregat
+            longueur = d - rmax - 2
+            if longueur >= 2:
                 theta = random.uniform(0, 2 * np.pi)
-                x = int(x + 15 * np.cos(theta))
-                y = int(y + 15 * np.sin(theta))
+                x = int(x + longueur * np.cos(theta))
+                y = int(y + longueur * np.sin(theta))
                 continue
             #test des 4 voisins occupes (regle de witten et sander)
             if grid[x + 1, y] == 1 or grid[x - 1, y] == 1 or grid[x, y + 1] == 1 or grid[x, y - 1] == 1:
