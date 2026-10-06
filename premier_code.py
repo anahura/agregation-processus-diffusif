@@ -75,7 +75,7 @@ def dim_masse(radii):
 
 def plot(grid, radii):
     import matplotlib.pyplot as plt
-    plt.imshow(grid)
+    plt.imshow(grid.T, origin='lower')
     plt.title('Simulation de DLA')
     plt.show()
     plt.hist(radii[radii > 0], bins=30)
