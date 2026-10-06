@@ -68,7 +68,7 @@ def dim_masse(radii):
     rmin = np.min(radii[radii > 0])
     n_boxes = []
     box_sizes = []
-    for box_size in np.logspace(np.log10(rmin), np.log10(rmax), num=20):
+    for box_size in np.logspace(np.log10(3.0), np.log10(0.5 * rmax), num=20):
         n_box = np.sum(radii <= box_size)
         n_boxes.append(n_box)
         box_sizes.append(box_size)
