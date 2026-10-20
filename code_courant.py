@@ -3,7 +3,7 @@ import random
 import matplotlib.pyplot as plt
 
 
-# simulation dla avec courant
+# simulation dla avec courant (pas a pas quand courant > 0)
 def simu(taille, n_part, courant=0.2, angle_deg=270):
     angle = np.radians(angle_deg)
     ux = np.cos(angle)
@@ -51,13 +51,14 @@ def simu(taille, n_part, courant=0.2, angle_deg=270):
             if d > r_kill:
                 break
 
-            # grand saut uniforme
-            longueur = d - rmax - 2
-            if longueur >= 2:
-                theta = random.uniform(0, 2 * np.pi)
-                x = int(x + longueur * np.cos(theta))
-                y = int(y + longueur * np.sin(theta))
-                continue
+            # grand saut seulement s'il n'y a pas de courant
+            if courant == 0:
+                longueur = d - rmax - 2
+                if longueur >= 2:
+                    theta = random.uniform(0, 2 * np.pi)
+                    x = int(x + longueur * np.cos(theta))
+                    y = int(y + longueur * np.sin(theta))
+                    continue
 
             if x < 1 or x >= taille - 1 or y < 1 or y >= taille - 1:
                 break
