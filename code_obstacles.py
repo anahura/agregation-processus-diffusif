@@ -16,6 +16,12 @@ def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0, r_stop=Non
     p1 = (1 - courant * ux) / 4
     p2 = (1 + courant * uy) / 4
 
+    if obs is not None and obs.any():
+        xs, ys = np.nonzero(obs)
+        r_obs = float(np.sqrt((xs - c) ** 2 + (ys - c) ** 2).max())
+    else:
+        r_obs = 0.0
+
     pos = []
     pos.append((c, c))
     rayons = []
@@ -23,7 +29,7 @@ def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0, r_stop=Non
     n_lancees = 0
 
     while len(rayons) < n_part:
-        r_spawn = rmax + 5.0
+        r_spawn = max(rmax + 5.0, r_obs + 3.0)
         r_kill = min(3.0 * r_spawn, c - 2)
 
         if r_spawn + 3 >= c - 5:
