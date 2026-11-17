@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 
 # simulation dla avec obstacles et courant (marche pas a pas)
-def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0, r_stop=None):
+def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0):
     grille = np.zeros((taille, taille))
     c = taille // 2
     grille[c, c] = 1
@@ -34,9 +34,6 @@ def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0, r_stop=Non
 
         if r_spawn + 3 >= c - 5:
             print("arret proche du bord :", len(rayons), "collees")
-            break
-        if r_stop is not None and rmax >= r_stop:
-            print("arret limite zone obstacles :", len(rayons), "collees")
             break
 
         n_lancees = n_lancees + 1
@@ -136,6 +133,42 @@ def dessiner(ax, grille, pos, obs, titre):
     ax.set_title(titre)
 
 
+# test de plusieurs densites d'obstacles
+def etude_poreux():
+    print("etude milieu poreux")
+    densites = [0.0, 0.1, 0.2, 0.3, 0.35, 0.38]
+    moy = []
+    err = []
+    taille = 241
+    c = taille // 2
+    x, y = np.indices((taille, taille))
+
+    for d in densites:
+        vals = []
+        for k in range(3):
+            np.random.seed(100 * k + 7)
+            random.seed(k)
+            obs = np.random.random((taille, taille)) < d
+            obs[(x - c) ** 2 + (y - c) ** 2 > 80 ** 2] = False
+            obs = nettoyer(obs, r_libre=3)
+            _, _, pos = simu(taille, 1500, obs=obs)
+            vals.append(dim_rg(pos))
+        moy.append(np.mean(vals))
+        err.append(np.std(vals) / np.sqrt(3))
+        print("densite", d, ": D =", moy[-1], "+-", err[-1])
+
+    fig, ax = plt.subplots(figsize=(6, 4.5))
+    ax.errorbar(densites, moy, yerr=err, fmt='o-')
+    ax.axvline(1 - 0.5927, color='gray', ls='--', label='seuil de percolation')
+    ax.set_xlabel("densite d'obstacles")
+    ax.set_ylabel('D (Rg)')
+    ax.set_title('DLA dans un milieu poreux')
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig("figures/obstacles_poreux_dimension.png")
+    plt.close()
+
+
 if __name__ == "__main__":
     taille = 241
     c = taille // 2
@@ -169,7 +202,18 @@ if __name__ == "__main__":
     g, r, p = simu(taille, 3000, obs=obs3, courant=0.1, angle_deg=180)
     dessiner(axes[1, 0], g, p, obs3, 'mur avec fente + courant')
 
+    # milieu poreux 25% (arret au bord du disque d'obstacles)
+    np.random.seed(4)
+    obs4 = np.random.random((taille, taille)) < 0.25
+    obs4[(x - c) ** 2 + (y - c) ** 2 > 80 ** 2] = False
+    obs4 = nettoyer(obs4, r_libre=3)
+    g, r, p = simu(taille, 2000, obs=obs4)
+    print("milieu poreux 25% : D =", dim_rg(p))
+    dessiner(axes[1, 1], g, p, obs4, "milieu poreux 25%")
+
     plt.tight_layout()
     plt.savefig("figures/obstacles.png")
     plt.show()
+
+    etude_poreux()
 
