@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 
 
 # simulation dla avec obstacles et courant (marche pas a pas)
-def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0):
+def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0, r_stop=None):
     grille = np.zeros((taille, taille))
     c = taille // 2
     grille[c, c] = 1
@@ -34,6 +34,9 @@ def simu(taille, n_part, obs=None, courant=0.0, angle_deg=0.0, s=1.0):
 
         if r_spawn + 3 >= c - 5:
             print("arret proche du bord :", len(rayons), "collees")
+            break
+        if r_stop is not None and rmax >= r_stop:
+            print("arret limite zone obstacles :", len(rayons), "collees")
             break
 
         n_lancees = n_lancees + 1
@@ -151,7 +154,7 @@ def etude_poreux():
             obs = np.random.random((taille, taille)) < d
             obs[(x - c) ** 2 + (y - c) ** 2 > 80 ** 2] = False
             obs = nettoyer(obs, r_libre=3)
-            _, _, pos = simu(taille, 1500, obs=obs)
+            _, _, pos = simu(taille, 1500, obs=obs, r_stop=78)
             vals.append(dim_rg(pos))
         moy.append(np.mean(vals))
         err.append(np.std(vals) / np.sqrt(3))
@@ -207,7 +210,7 @@ if __name__ == "__main__":
     obs4 = np.random.random((taille, taille)) < 0.25
     obs4[(x - c) ** 2 + (y - c) ** 2 > 80 ** 2] = False
     obs4 = nettoyer(obs4, r_libre=3)
-    g, r, p = simu(taille, 2000, obs=obs4)
+    g, r, p = simu(taille, 2000, obs=obs4, r_stop=78)
     print("milieu poreux 25% : D =", dim_rg(p))
     dessiner(axes[1, 1], g, p, obs4, "milieu poreux 25%")
 
