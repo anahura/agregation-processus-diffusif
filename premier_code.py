@@ -57,9 +57,18 @@ def simu(taille, n_part, s=1.0):
                         rmax = r
                     break
 
-            # marche aleatoire (diagonales encore autorisees)
-            xn = x + random.randint(-1, 1)
-            yn = y + random.randint(-1, 1)
+            # marche aleatoire sur les 4 directions
+            choix = random.randint(0, 3)
+            xn = x
+            yn = y
+            if choix == 0:
+                xn = x + 1
+            elif choix == 1:
+                xn = x - 1
+            elif choix == 2:
+                yn = y + 1
+            else:
+                yn = y - 1
 
             # si s < 1 on peut rebondir sur l'agregat
             if grille[xn, yn] == 1:
