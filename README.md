@@ -16,6 +16,7 @@ Les résultats chiffrés ci-dessous sont ceux obtenus en lançant les scripts te
 | `dla_3d.py` | DLA en 3D, projection et coupe | ~2 min |
 | `gelification.py` | gélification avec plusieurs germes (section IV de l'article) | ~1,5 min |
 | `figures/` | toutes les figures produites par les scripts | |
+| `rapport/` | rapport LaTeX complet (`main.tex`, `bibliography.bib`, figures) et sa version compilée `rapport.pdf` | |
 
 Il faut `numpy`, `matplotlib` et `scipy`. Chaque fichier se lance avec `python3 nom_du_fichier.py` depuis la racine du dépôt.
 

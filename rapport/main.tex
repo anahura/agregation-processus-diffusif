@@ -1,0 +1,766 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Rapport de projet : agrégation limitée par la diffusion
+%%% (construit sur le modèle de rapport PF2AY020)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,oneside,openany]{book}
+\usepackage{natbib}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[x11names,dvipsnames]{xcolor}
+\usepackage{microtype}
+\usepackage{fourier}
+\usepackage[a4paper, left=75pt, right=75pt, top=75pt, bottom=75pt]{geometry}
+
+% maths
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}}
+
+% code
+\usepackage{listings}
+\definecolor{codegray}{gray}{0.95}
+\definecolor{codeblue}{rgb}{0.0,0.0,0.6}
+\lstdefinestyle{mypython}{
+    backgroundcolor=\color{codegray},
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{codeblue}\bfseries,
+    stringstyle=\color{brown},
+    commentstyle=\color{gray}\itshape,
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=10pt,
+    showstringspaces=false,
+    tabsize=4,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{black},
+    % listings ne gère pas l'UTF-8 : on remplace les lettres accentuées des commentaires
+    literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ù}{{\`u}}1
+             {û}{{\^u}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {²}{{$^2$}}1
+}
+
+\raggedbottom
+
+\usepackage{fancyhdr}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\pagestyle{fancy}
+
+\usepackage{titlesec}
+\titleformat{\chapter}
+   {\normalfont\LARGE\bfseries}{\thechapter}{1em}{}
+\titlespacing{\chapter}{0pt}{50pt}{2\baselineskip}
+
+\usepackage{float}
+\floatstyle{plaintop}
+\restylefloat{table}
+
+\usepackage[font=small,labelfont=bf,tableposition=top]{caption}
+
+\usepackage[plainpages=false,
+        pdfpagelabels,
+        hyperindex=true,
+        colorlinks=true,
+        citecolor=Blue,
+        urlcolor=Blue,
+        linkcolor=Blue]{hyperref}
+
+\graphicspath{ {figures/} }
+
+% notations
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+
+\frontmatter
+
+\begin{document}
+
+\selectlanguage{french}
+
+\begin{titlepage}
+	\clearpage\thispagestyle{empty}
+	\centering
+
+    \includegraphics[scale=0.4]{figures/logo_UP.pdf}
+
+    {\large M1 Physique fondamentale / appliquée
+
+    \medskip
+
+    PF2AY020 Physique numérique
+
+    \medskip
+
+    Rapport de projet
+    }
+
+    \vspace{\stretch{5}}
+
+	{\Huge \textbf{Agrégation limitée par la diffusion}} \\[0.6em]
+	{\Large Simulation du modèle de Witten et Sander,\\ courant, obstacles et extensions}
+
+	\vspace{\stretch{5}}
+
+	{\Large \bf NOM Prénom \\
+    }
+	\vspace{\stretch{10}}
+
+	{\large Année universitaire 2025-2026 \par}
+
+	\pagebreak
+
+\end{titlepage}
+
+\chapter*{Résumé}
+
+Nous simulons le modèle d'agrégation limitée par la diffusion (DLA) de \citet{witten1983} sur réseau carré : des particules arrivent une à une par marche aléatoire depuis l'infini et se fixent au premier contact avec l'agrégat. Après avoir identifié et corrigé trois défauts d'une première implémentation (cercle de destruction trop proche de l'injection, règle de collage incomplète, comptage des particules perdues), nous reproduisons les mesures principales de l'article : l'exposant de la fonction de corrélation densité-densité $A = 0{,}352 \pm 0{,}015$ (article : $0{,}343 \pm 0{,}004$) et la dimension fractale par le rayon de giration $D = 1{,}69 \pm 0{,}02$ (article : $1{,}70 \pm 0{,}02$). Nous vérifions l'universalité vis-à-vis de la probabilité de collage et l'analogie électrostatique sur laquelle repose la théorie : les probabilités de croissance obtenues en résolvant l'équation de Laplace coïncident, site par site, avec celles mesurées par des marcheurs. Le modèle est ensuite étendu à un courant (marche biaisée), à des obstacles (rocher, cage, mur avec fente, milieu poreux), au modèle $\eta$ qui interpole entre le modèle d'Eden et la DLA, et à la dimension 3, où l'on retrouve $D = 2{,}51$. Enfin, nous montrons que l'estimation de l'article pour la concentration de gélification ne se vérifie pas avec des agrégats fixes, et nous discutons pourquoi.
+
+\tableofcontents{}
+
+\mainmatter
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}\label{c:intro}
+
+Beaucoup d'objets naturels se forment par l'agrégation irréversible de particules qui diffusent : particules de suie, dépôts électrochimiques, cristaux dendritiques dans un liquide sursaturé, décharges électriques dans un diélectrique. Quand l'étape limitante est le transport des particules jusqu'à la surface (et non la réaction de collage elle-même), ces objets ne sont pas compacts : ils sont très ramifiés et présentent une invariance d'échelle statistique, c'est-à-dire qu'ils sont fractals au sens de \citet{mandelbrot1982}.
+
+\citet{witten1981,witten1983} ont proposé un modèle minimal de ce processus, l'agrégation limitée par la diffusion (\emph{diffusion-limited aggregation}, DLA) : une graine est placée sur un réseau ; une particule est lâchée loin d'elle, effectue une marche aléatoire et s'arrête dès qu'elle devient voisine de l'agrégat ; puis une autre particule est lâchée, et ainsi de suite. Malgré cette règle très simple, l'agrégat obtenu est un objet fractal de dimension $D \simeq 1{,}7$ en deux dimensions, sans qu'aucune théorie ne prédise exactement cette valeur.
+
+L'article de \citet{witten1983}, qui sert de point de départ à ce projet, contient trois types de résultats :
+\begin{enumerate}
+    \item des mesures numériques : fonction de corrélation densité-densité $c(r) \propto r^{-A}$ et dimension $D = d - A$, rayon de giration, universalité vis-à-vis de la probabilité de collage ;
+    \item une analogie électrostatique : la probabilité qu'un site grandisse est le champ électrique au voisinage d'un conducteur, ce qui explique l'instabilité des surfaces lisses (instabilité de Mullins--Sekerka) ;
+    \item des conséquences de l'invariance d'échelle : facteur de structure $S(q) \propto q^{-D}$, propriétés des projections et des coupes, concentration de gélification.
+\end{enumerate}
+
+Les objectifs de ce projet sont de reproduire ces résultats avec un code écrit en Python, d'en comprendre et d'en vérifier les hypothèses, puis d'étendre le modèle à des situations physiques plus riches : un courant qui entraîne les particules, des obstacles, une loi de croissance plus générale ($\eta$-modèle), la dimension 3 et la croissance simultanée de plusieurs agrégats.
+
+Le chapitre~\ref{c:model} présente le modèle et sa théorie. Le chapitre~\ref{c:num} décrit les méthodes numériques, et en particulier les points sur lesquels nous nous sommes trompés en cours de route. Le chapitre~\ref{c:res} présente les résultats, discutés au chapitre~\ref{c:disc}.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Modélisation}\label{c:model}
+
+\section{Le modèle de Witten et Sander}\label{s:modele}
+
+On travaille sur le réseau carré $\mathbb{Z}^2$, de pas pris égal à $1$. Un site est occupé ($\rho(\vect{x}) = 1$) ou vide ($\rho(\vect{x}) = 0$). Au départ, seul le site central (la graine) est occupé. On répète ensuite :
+\begin{enumerate}
+    \item une particule est lâchée « à l'infini » ;
+    \item elle fait une marche aléatoire simple : à chaque pas, elle va sur l'un des $c = 4$ plus proches voisins, chacun avec probabilité $1/4$ ;
+    \item dès qu'un de ses quatre voisins est occupé, elle s'arrête : le site où elle se trouve devient occupé.
+\end{enumerate}
+Les sites vides qui ont au moins un voisin occupé forment le \emph{périmètre} de l'agrégat ; ce sont les seuls sites où une particule peut s'arrêter.
+
+\section{Marche aléatoire et analogie électrostatique}\label{s:laplace}
+
+Soit $u(\vect{x}, k)$ la probabilité qu'un marcheur se trouve en $\vect{x}$ au pas $k$. Pour une marche aléatoire simple,
+\begin{equation}\label{eq:marche}
+    u(\vect{x}, k+1) = \frac{1}{c} \sum_{\vect{l}} u(\vect{x} + \vect{l}, k),
+\end{equation}
+où $\vect{l}$ parcourt les $c$ vecteurs vers les plus proches voisins. En soustrayant $u(\vect{x}, k)$ aux deux membres, on reconnaît à gauche une dérivée temporelle discrète et à droite un laplacien discret : c'est la version sur réseau de l'équation de diffusion $\partial_t u = \mathcal{D}\nabla^2 u$, avec $\mathcal{D} = 1/4$ en unités de réseau (variance $1/2$ par pas et par axe, soit $2\mathcal{D}$).
+
+Les sites du périmètre absorbent les marcheurs, donc $u = 0$ sur ces sites. La probabilité qu'un site $\vect{x}$ du périmètre reçoive la prochaine particule est le flux qui y entre :
+\begin{equation}\label{eq:flux}
+    v(\vect{x}) = \frac{1}{c}\sum_{\vect{l}} u(\vect{x} + \vect{l}).
+\end{equation}
+L'agrégat grandit d'une particule à la fois, beaucoup plus lentement que le champ $u$ ne relaxe : on peut négliger $\partial_t u$ (approximation adiabatique de \citealp{witten1983}, section III). Le champ $u$ vérifie alors l'équation de Laplace,
+\begin{equation}\label{eq:laplace}
+    \nabla^2 u = 0, \qquad u = 0 \text{ sur l'agrégat}, \qquad u \to u_\infty \text{ loin de l'agrégat}.
+\end{equation}
+C'est exactement le problème du potentiel électrique autour d'un conducteur relié à la masse. Dans la limite continue, la vitesse de croissance normale de la surface est proportionnelle au champ, $V_n = \mathcal{D}\, \vect{n}\cdot\nabla u$. Or le champ électrique est plus intense au voisinage des pointes (effet de pointe) : les pointes reçoivent plus de particules et avancent plus vite, ce qui rend la surface instable.
+
+\section{Instabilité de Mullins--Sekerka}\label{s:ms}
+
+Pour quantifier cette instabilité \citep{mullins1963}, on considère en 2D un disque légèrement déformé, de rayon
+\begin{equation}
+    r(\theta) = R + \delta_m \cos(m\theta), \qquad \delta_m \ll R .
+\end{equation}
+La solution de l'équation de Laplace à l'extérieur qui a la symétrie du problème et reste finie à l'ordre considéré est
+\begin{equation}
+    u(r, \theta) = A \ln r + B + C_m\, r^{-m} \cos(m\theta).
+\end{equation}
+On impose $u = 0$ sur la surface et on développe au premier ordre en $\delta_m$ :
+\begin{equation}
+    A\ln R + B + \frac{A\,\delta_m}{R}\cos(m\theta) + C_m R^{-m}\cos(m\theta) = 0 .
+\end{equation}
+Cette relation doit être vraie pour tout $\theta$, d'où $A\ln R + B = 0$ et $C_m = -A\,\delta_m R^{m-1}$. La vitesse normale est (au premier ordre) la dérivée radiale évaluée sur la surface :
+\begin{align}
+    \left.\frac{\partial u}{\partial r}\right|_{r = R + \delta_m\cos m\theta}
+    &= \frac{A}{R + \delta_m \cos m\theta} - m\, C_m R^{-m-1}\cos(m\theta) \nonumber\\
+    &\simeq \frac{A}{R} - \frac{A\,\delta_m}{R^2}\cos(m\theta) + m\frac{A\,\delta_m}{R^2}\cos(m\theta)
+    = \frac{A}{R} + (m-1)\frac{A\,\delta_m}{R^2}\cos(m\theta).
+\end{align}
+En identifiant le terme constant et le terme en $\cos(m\theta)$ (avec $\mathcal{D} = 1$),
+\begin{equation}\label{eq:ms}
+    \frac{\dd R}{\dd t} = \frac{A}{R}, \qquad \frac{\dd \delta_m}{\dd t} = (m-1)\frac{A\,\delta_m}{R^2}
+    \qquad\Longrightarrow\qquad \frac{\dot\delta_m/\delta_m}{\dot R/R} = m - 1 .
+\end{equation}
+Toute déformation de mode $m > 1$ grandit, et celles de mode $m > 2$ grandissent plus vite que le rayon lui-même : la déformation \emph{relative} $\delta_m/R$ augmente. La forme ronde est instable et un bruit, même petit, la déforme de manière irréversible. C'est l'origine des branches de la DLA.
+
+\section{Dimension fractale et observables}\label{s:obs}
+
+\subsection{Masse et rayon}
+Pour un objet de dimension fractale $D$, le nombre de particules dans un disque de rayon $r$ centré sur la graine se comporte comme
+\begin{equation}\label{eq:masse}
+    N(r) \propto r^{D}.
+\end{equation}
+Comme une particule fixée ne bouge plus, le nombre de particules collées entre $r$ et $r + \dd r$ est $\dd N = D\,a\,r^{D-1}\dd r$ si $N(r) = a\, r^D$ : l'histogramme des rayons doit croître comme $r^{D-1} \simeq r^{0{,}7}$, puis chuter vers $r_{\max}$ où l'agrégat n'est pas encore rempli. Pendant la croissance, le rayon de giration $R_g$ de l'agrégat de $n$ particules vérifie de même $n \propto R_g^{D}$. Enfin, la méthode du \emph{box-counting} compte le nombre $N_b(s)$ de boîtes de côté $s$ contenant au moins une particule : $N_b(s) \propto s^{-D}$.
+
+\subsection{Fonction de corrélation densité-densité}
+\citet{witten1983} définissent
+\begin{equation}\label{eq:cr}
+    c(\vect{r}) = \frac{1}{N}\sum_{\vect{r}'} \rho(\vect{r} + \vect{r}')\,\rho(\vect{r}'),
+\end{equation}
+moyennée sur les directions de $\vect{r}$. Sachant qu'un site est occupé, $c(r)$ est la probabilité qu'un site situé à la distance $r$ le soit aussi. Pour un objet invariant d'échelle, $c(r) \propto r^{-A}$. Le nombre moyen de particules à moins de $R$ d'une particule donnée vaut alors
+\begin{equation}
+    N(R) \simeq \int_{|\vect{r}|<R} c(\vect{r})\,\dd^2 r = 2\pi \int_0^R c(r)\, r\,\dd r \propto R^{2 - A},
+\end{equation}
+d'où, par comparaison avec \eqref{eq:masse}, $D = 2 - A$ en dimension 2 (et $D = d - A$ en dimension $d$).
+
+\subsection{Facteur de structure}
+Ce que mesure une expérience de diffusion (rayons X, neutrons, lumière) est le facteur de structure
+\begin{equation}\label{eq:sq}
+    S(\vect{q}) = \frac{1}{N}\left|\sum_{j} e^{i\vect{q}\cdot\vect{r}_j}\right|^2
+    = 1 + \frac{1}{N}\sum_{i \neq j} e^{i\vect{q}\cdot(\vect{r}_i - \vect{r}_j)} .
+\end{equation}
+Le « $1$ » vient des termes $i = j$. Le second terme est, dans la limite continue, la transformée de Fourier de $c(r)$. Si $c(r) \propto r^{-A}$, le changement de variable $\vect{r} = \vect{u}/q$ donne $\int c(r) e^{i\vect{q}\cdot\vect{r}}\dd^2 r \propto q^{A-2} = q^{-D}$. On attend donc $S(q) - 1 \propto q^{-D}$ dans le domaine $1/R_g \ll q \ll 1$.
+
+\section{Extensions du modèle}\label{s:ext}
+
+\subsection{Probabilité de collage}\label{ss:collage}
+Si une particule voisine de l'agrégat ne s'y fixe qu'avec la probabilité $s < 1$, la condition aux limites $u = 0$ devient (équation 12b de \citealp{witten1983}) une condition de Robin : $s\,u = \partial u/\partial n$ à la surface, en unités de réseau. Près de la surface, $u$ est donc approximativement linéaire et s'annulerait à une distance
+\begin{equation}\label{eq:lambda}
+    \lambda = 1/s
+\end{equation}
+derrière la surface : la surface absorbe comme une surface parfaitement absorbante reculée de $\lambda$. Les structures plus petites que $\lambda$ sont « remplies » (les particules ont le temps d'explorer les creux) ; au-delà, l'instabilité de la section~\ref{s:ms} est rétablie. L'article reprend l'analyse de stabilité avec cette condition et obtient $\dot\delta_m/\delta_m = (m-1)A/[R(R + m\lambda)]$ ; nous n'avons pas refait ce calcul. On attend donc la même dimension $D$ que pour $s = 1$ aux échelles $r \gg \lambda$, ce qui est une forme d'universalité. L'article considère aussi un collage qui dépend du nombre $B$ de voisins occupés, $s = t^{3-B}$ sur le réseau carré (un trou se remplit plus facilement qu'une pointe ne s'allonge).
+
+\subsection{Courant}\label{ss:courant}
+Pour modéliser un écoulement ou un champ qui entraîne les particules dans la direction du vecteur unitaire $\vect{u}$, on biaise les pas :
+\begin{equation}\label{eq:biais}
+    p(\vect{l}) = \frac{1 + \varepsilon\,\vect{l}\cdot\vect{u}}{4}, \qquad 0 \le \varepsilon \le 1 .
+\end{equation}
+La somme des probabilités vaut $1$ car les termes $\vect{l}\cdot\vect{u}$ se compensent deux à deux, et elles restent positives tant que $\varepsilon \le 1$. La vitesse de dérive vaut $\vect{v} = \sum_{\vect{l}} p(\vect{l})\,\vect{l} = (\varepsilon/2)\,\vect{u}$ par pas. La compétition entre diffusion et dérive définit la longueur de croisement
+\begin{equation}\label{eq:lc}
+    \ell_c = \frac{\mathcal{D}}{v} = \frac{1}{2\varepsilon}.
+\end{equation}
+Aux échelles $r \ll \ell_c$, la diffusion domine ; aux échelles $r \gg \ell_c$, les particules arrivent presque en ligne droite depuis l'amont.
+
+\subsection{Obstacles}
+Les obstacles sont des sites interdits aux particules, auxquels elles ne collent pas (grains inertes d'un milieu poreux, parois). Leur traitement numérique est décrit à la section~\ref{s:num_obs}.
+
+\subsection{Modèle \texorpdfstring{$\eta$}{eta}}\label{ss:eta}
+L'analogie électrostatique suggère de généraliser la loi de croissance \citep{niemeyer1984} : un site du périmètre grandit avec une probabilité proportionnelle à $u^\eta$. Pour $\eta = 1$ on retrouve la DLA. Pour $\eta = 0$, tous les sites du périmètre sont équiprobables : c'est le modèle d'\citet{eden1961}, les \emph{growing animals} auxquels \citet{witten1983} comparent la DLA, qui produisent des agrégats compacts ($D = 2$). Pour $\eta > 1$, les pointes sont encore plus favorisées.
+
+\subsection{Dimension 3 : projection et coupe}
+En dimension $d = 3$, \citet{meakin1983} trouve $D = 2{,}51 \pm 0{,}06$. \citet{witten1983} montrent que $d - 2 \le D \le d$ et en déduisent deux conséquences.
+\begin{itemize}
+    \item \emph{Projection sur un plan.} La densité projetée $\sigma(x,y) = \int \rho\,\dd z$ se comporte comme $R \cdot R^{D-3} = R^{D-2}$. Comme $D > 2$, elle croît avec la taille de l'agrégat : la projection devient opaque et a la dimension $2$, et non $D$.
+    \item \emph{Coupe par un plan.} La fonction de corrélation garde son exposant $A = 3 - D$ dans le plan de coupe, de dimension $2$, d'où une dimension de coupe $2 - A = D - 1 \simeq 1{,}5$.
+\end{itemize}
+
+\subsection{Gélification}\label{ss:gel}
+On place des germes à la concentration $c_0$ (nombre par unité de volume). Chaque germe donne un agrégat, et les agrégats se rencontrent quand leur rayon $R$ est de l'ordre de la distance entre germes, $c_0 R^d \simeq 1$. Chacun contient alors $N(R) \propto R^D$ particules, donc la concentration totale est (équation 36 de \citealp{witten1983})
+\begin{equation}\label{eq:gel}
+    c_{\text{gel}} \simeq \frac{N(R)}{R^d} = R^{D-d} = c_0^{\,1 - D/d}.
+\end{equation}
+En 2D avec $D = 1{,}71$, $c_{\text{gel}} \propto c_0^{0{,}145}$ : l'exposant étant positif, un gel peut être aussi peu dense que l'on veut si les germes sont assez rares.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Méthodes numériques}\label{c:num}
+
+Le code est écrit en Python avec \texttt{numpy}, \texttt{scipy} et \texttt{matplotlib}. Il est organisé en fichiers indépendants (annexe~\ref{a:code}) et volontairement découpé en petites fonctions commentées. Les tirages aléatoires utilisent des graines fixées, de sorte que tous les résultats de ce rapport sont reproductibles.
+
+\section{Injection et destruction des particules}\label{s:cercles}
+
+On ne peut pas lâcher une particule « à l'infini ». On la lâche donc sur un cercle de rayon $r_{\text{inj}} = r_{\max} + 5$, où $r_{\max}$ est la distance à la graine de la particule collée la plus éloignée, en un point d'angle uniforme.
+
+\paragraph{Cette injection est exacte.} Soit $E$ une partie de l'agrégat et $h(\vect{z})$ la probabilité qu'un marcheur parti de $\vect{z}$ s'arrête sur $E$. Hors de l'agrégat, $h$ est harmonique (version continue de \eqref{eq:marche} à l'équilibre) et bornée. En 2D, une fonction harmonique bornée à l'extérieur d'un disque admet un développement de Laurent sans terme logarithmique, $h(\vect{z}) = h_\infty + \mathrm{Re}\sum_{n\ge1} a_n z^{-n}$. Sa moyenne sur n'importe quel cercle centré contenant l'agrégat vaut donc $h_\infty$, la valeur à l'infini. Partir d'un point uniforme du cercle revient exactement à venir de l'infini, à condition que le cercle entoure \emph{tout} ce qui perturbe la diffusion, obstacles compris.
+
+\paragraph{La destruction est une approximation.} Une marche aléatoire en 2D est récurrente : elle revient toujours, mais en un temps moyen infini. Il faut donc détruire les particules qui s'éloignent trop, puis en lancer une nouvelle. Comme une particule partie très loin reviendrait de façon presque uniforme, l'erreur est faible si le rayon de destruction $r_{\text{dest}}$ est grand devant $r_{\max}$. \citet{witten1983} prennent $r_{\text{dest}} = 2 r_{\max}$ et vérifient qu'à $3r_{\max}$ rien ne change ; grâce aux sauts décrits plus bas, nous pouvons prendre $r_{\text{dest}} = 20\, r_{\text{inj}}$ pour un coût négligeable.
+
+\section{Débogage de la première version}\label{s:debug}
+
+La première version du code présentait trois défauts, qui expliquaient les symptômes observés : agrégat poussant d'un seul côté, histogramme des rayons sans forme particulière, très peu de particules collées (figure~\ref{fig:ancien}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{ancien_code.png}
+    \caption{Première version du code (grille $101\times101$, $9999$ particules lancées). Seules $751$ particules se sont collées, l'agrégat s'est développé surtout vers le bas, et la dimension estimée valait $0{,}02$.}
+    \label{fig:ancien}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Cercle de destruction trop proche.} Avec $r_{\text{inj}} = r_{\max} + 4$ et $r_{\text{dest}} = r_{\max} + 5$, une particule naissait à une maille du cercle de destruction, et $93\,\%$ des particules étaient détruites presque immédiatement. Surtout, les seules qui survivaient étaient celles nées en face de la pointe la plus avancée, la seule partie de l'agrégat à moins de quelques mailles du cercle. Cette pointe grandissait donc encore plus vite, et la rétroaction positive faisait partir l'agrégat d'un seul côté. Il ne s'agissait pas du modèle d'Eden, qui donne un objet compact et non une ligne.
+    \item \textbf{Règle de collage.} Le code ne testait que le site vers lequel la particule essayait d'aller. Une particule voisine d'un seul site occupé n'avait donc qu'une chance sur quatre de s'arrêter à chaque pas, ce qui revient à une probabilité de collage $s < 1$ et non au modèle de l'article.
+    \item \textbf{Dimension fractale nulle.} Le tableau des rayons contenait un $0$ pour chaque particule détruite, soit environ $90\,\%$ des entrées. Le comptage $N(r)$ était ainsi presque constant, d'où une pente de $0{,}02$.
+\end{enumerate}
+
+\section{Accélération par grands sauts}\label{s:sauts}
+
+Faire avancer une particule d'une maille à la fois, alors qu'elle est loin de l'agrégat, coûte la plus grande partie du temps de calcul. On utilise l'astuce classique de Meakin. Si aucun site occupé n'est à moins de $\ell$ de la particule, la marche sortira du disque de rayon $\ell$ centré sur elle avant de toucher quoi que ce soit. Pour un mouvement brownien parti du centre d'un disque, le point de sortie est uniforme sur le cercle, par symétrie de rotation. On place donc directement la particule en un point uniforme de ce cercle, avec $\ell = d - r_{\max} - 2$ (où $d$ est sa distance à la graine ; la marge de $2$ couvre l'arrondi sur le réseau). C'est exact pour le mouvement brownien et approché pour la marche sur réseau, l'approximation étant d'autant meilleure que $\ell$ est grand.
+
+\paragraph{Avec un courant,} le point de sortie n'est plus uniforme. On l'obtient avec le théorème de Girsanov \citep{oksendal2003}. Pour $\dd\vect{X} = \vect{v}\,\dd t + \sqrt{2\mathcal{D}}\,\dd\vect{W}$, le rapport des probabilités d'une trajectoire avec et sans dérive, arrêtée au temps de sortie $\tau$, vaut
+\begin{equation}
+    \exp\!\left(\frac{\vect{v}\cdot(\vect{X}_\tau - \vect{X}_0)}{2\mathcal{D}} - \frac{v^2 \tau}{4\mathcal{D}}\right).
+\end{equation}
+Pour un brownien sans dérive parti du centre, l'angle de sortie et le temps de sortie sont indépendants : en écriture polaire, l'angle est un mouvement brownien sur le cercle, indépendant du processus radial, qui seul détermine $\tau$. Le second facteur ne dépend donc pas de l'angle de sortie $\theta$, et la densité de $\theta$ est
+\begin{equation}\label{eq:vonmises}
+    p(\theta) \propto \exp\!\left[\kappa\cos(\theta - \theta_v)\right], \qquad \kappa = \frac{v\,\ell}{2\mathcal{D}} = \varepsilon\,\ell ,
+\end{equation}
+une loi de von Mises (disponible directement dans le module \texttt{random} de Python), qui redonne la loi uniforme pour $\varepsilon = 0$. Le listing~\ref{lst:saut} donne l'implémentation.
+
+\begin{lstlisting}[style=mypython,caption={Saut rapide, avec ou sans courant (\texttt{code\_obstacles.py}).},label=lst:saut]
+def saut_rapide(x, y, longueur, courant, angle_courant):
+    #loi de von Mises de paramètre kappa = courant * longueur
+    #(loi uniforme si courant = 0)
+    kappa = courant * longueur
+    theta = random.vonmisesvariate(math.radians(angle_courant), kappa)
+    x_new = int(round(x + longueur * math.cos(theta)))
+    y_new = int(round(y + longueur * math.sin(theta)))
+    return x_new, y_new
+\end{lstlisting}
+
+\paragraph{Validation.} Nous avons vérifié les deux versions de l'astuce.
+\begin{itemize}
+    \item \emph{Sans courant}, sur 12 agrégats de 1500 particules pour chaque méthode : avec sauts, $D = 1{,}64 \pm 0{,}01$ (masse-rayon) et $1{,}69 \pm 0{,}02$ (rayon de giration) ; en marche pas à pas pure, $1{,}66 \pm 0{,}02$ et $1{,}74 \pm 0{,}03$. Les écarts sont de $1$ à $1{,}5$ erreur standard, donc compatibles, pour un temps de calcul divisé par $7$.
+    \item \emph{Avec courant}, on compare $\langle\cos\theta\rangle$ au point de sortie d'un disque, entre la marche sur réseau et la loi \eqref{eq:vonmises} (table~\ref{t:vonmises}). L'accord est à $0{,}02$ près, et l'écart se réduit quand $\ell$ augmente.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccc}
+\toprule
+$\varepsilon$ & $\ell$ & réseau (4000 marches) & von Mises \\
+\midrule
+0,1 & 5  & 0,260 & 0,236 \\
+0,1 & 15 & 0,605 & 0,600 \\
+0,3 & 5  & 0,612 & 0,597 \\
+0,3 & 15 & 0,880 & 0,879 \\
+0,6 & 5  & 0,816 & 0,809 \\
+0,6 & 15 & 0,945 & 0,942 \\
+\bottomrule
+\end{tabular}
+\caption{$\langle\cos\theta\rangle$ au point de sortie d'un disque de rayon $\ell$ pour la marche biaisée \eqref{eq:biais} (courant selon $\theta = 0$).}\label{t:vonmises}
+\end{table}
+
+\section{Obstacles}\label{s:num_obs}
+
+Un pas qui mènerait dans un obstacle est \emph{refusé} : la particule reste sur place pendant ce pas. Avec cette règle, la probabilité de passer d'un site libre $a$ à un site libre voisin $b$ vaut $1/4$ dans les deux sens. La matrice de transition est symétrique, donc la mesure uniforme sur les sites libres est stationnaire : la paroi bloque sans attirer ni repousser. Si l'on retirait plutôt une direction parmi les voisins libres, la probabilité de quitter un site vaudrait $1/k$ pour chacun de ses $k$ voisins libres. La mesure stationnaire serait alors proportionnelle à $k$, et les sites bordant un obstacle seraient visités moins souvent que les autres.
+
+Les sauts doivent aussi rester loin des obstacles. On calcule une fois pour toutes la distance de chaque site libre à l'obstacle le plus proche (fonction \texttt{distance\_transform\_edt} de \texttt{scipy.ndimage}), et la longueur du saut devient $\min(d - r_{\max} - 2,\ d_{\text{obs}} - 2)$. Enfin, d'après la section~\ref{s:cercles}, le cercle d'injection doit entourer les obstacles : $r_{\text{inj}} = \max(r_{\max} + 5,\ R_{\text{obs}} + 3)$. Sans cette précaution, pour un agrégat enfermé dans une cage, des particules apparaîtraient \emph{dans} la cage. Le listing~\ref{lst:particule} montre la boucle complète d'une particule.
+
+\begin{lstlisting}[style=mypython,caption={Marche d'une particule avec obstacles, courant et probabilité de collage (\texttt{code\_obstacles.py}, commentaires abrégés).},label=lst:particule]
+def lancer_une_particule(grid, obstacles, carte, grid_center, rmax, r_spawn, r_kill,
+                         probas_cumulees, courant, angle_courant,
+                         proba_collage, parametre_t, utiliser_sauts):
+    grid_size = grid.shape[0]
+    x, y = position_injection(grid_center, r_spawn)
+    while True:
+        d = distance_au_centre(x, y, grid_center)
+        if d > r_kill:
+            return None                      #particule détruite
+        #saut : rester loin de l'agrégat ET des obstacles
+        longueur_agregat = d - rmax - 2
+        longueur_obstacles = distance_aux_obstacles(x, y, carte, grid_size) - 2
+        longueur = min(longueur_agregat, longueur_obstacles)
+        if utiliser_sauts and longueur >= 2:
+            x, y = saut_rapide(x, y, longueur, courant, angle_courant)
+            continue
+        #contact : collage avec la probabilité s (ou t^(3-B))
+        B = nombre_voisins_occupes(grid, x, y)
+        if B > 0:
+            s = probabilite_de_collage(B, proba_collage, parametre_t)
+            if random.random() < s:
+                return x, y
+        #pas biaisé par le courant, refusé dans un obstacle ou dans l'agrégat
+        dx, dy = tirer_direction(probas_cumulees)
+        x_new, y_new = x + dx, y + dy
+        if obstacles is not None and obstacles[x_new, y_new]:
+            continue
+        if grid[x_new, y_new] == 1:
+            continue
+        x, y = x_new, y_new
+\end{lstlisting}
+
+\section{Mesure des corrélations par transformée de Fourier}\label{s:fft}
+
+Le calcul direct de \eqref{eq:cr} coûte $\mathcal{O}(N_{\text{cases}}^2)$ opérations. D'après le théorème de Wiener--Khintchine, la transformée de Fourier de l'autocorrélation est $|\hat\rho|^2$. On calcule donc $c$ en $\mathcal{O}(N_{\text{cases}}\log N_{\text{cases}})$ par deux FFT (listing~\ref{lst:fft}). La FFT discrète étant périodique, un agrégat collé au bord droit du tableau « verrait » son bord gauche comme voisin. On double donc la taille du tableau avec des zéros (\emph{zero padding}), de sorte qu'aucun décalage ne ramène l'agrégat sur lui-même. On moyenne ensuite sur des anneaux de largeur $1$ pour obtenir $c(r)$.
+
+\begin{lstlisting}[style=mypython,caption={Autocorrélation par FFT (\texttt{analyse\_dla.py}).},label=lst:fft]
+def autocorrelation(rho):
+    nx, ny = rho.shape
+    rho_grand = np.zeros((2 * nx, 2 * ny))     #zero padding
+    rho_grand[:nx, :ny] = rho
+    transformee = np.fft.fft2(rho_grand)
+    puissance = np.abs(transformee) ** 2       #Wiener-Khintchine
+    C = np.fft.ifft2(puissance).real
+    return np.fft.fftshift(C)                  #décalage nul au centre
+\end{lstlisting}
+
+Pour le facteur de structure, nous nous sommes trompés deux fois. Sur un seul agrégat, $S(q)$ est dominé par des tavelures (interférences aléatoires entre branches) : il faut moyenner sur plusieurs agrégats, placés dans une boîte de taille fixe pour avoir les mêmes $q$. Et en ajustant $S$ au lieu de $S - 1$ (équation~\ref{eq:sq}), nous obtenions $D \simeq 1{,}4$, parce que le terme $i = j$ aplatit la courbe là où $S$ ne vaut que quelques unités.
+
+\section{Équation de Laplace et mesure harmonique}\label{s:sor}
+
+Pour vérifier l'analogie électrostatique, nous calculons les probabilités de croissance de deux manières sur le même agrégat figé.
+\begin{itemize}
+    \item \emph{Par des sondes} : on lance $10^5$ particules sans les ajouter à l'agrégat et on compte les arrivées sur chaque site du périmètre.
+    \item \emph{Par l'équation de Laplace} : on la résout avec $u = 0$ sur l'agrégat \emph{et} sur son périmètre (les marcheurs s'arrêtent sur le périmètre), et $u = 1$ hors d'un cercle de rayon $R_{\text{ext}}$, puis on applique \eqref{eq:flux}.
+\end{itemize}
+Le choix des sites absorbants est un piège. En imposant $u = 0$ seulement sur l'agrégat, comme on le ferait spontanément en électrostatique, on décrirait des marcheurs qui collent en \emph{entrant} dans l'agrégat, ce qui était justement la règle erronée de notre première version.
+
+L'équation de Laplace discrète est résolue par sur-relaxation (SOR) en damier rouge-noir \citep{numrec2007}. À chaque itération, chaque site inconnu prend la valeur $u + \omega(\bar u - u)$, où $\bar u$ est la moyenne de ses quatre voisins, d'abord sur les cases noires puis sur les rouges. Le paramètre est $\omega = 2/(1 + \sin(\pi/L))$ pour une grille de côté $L$, ce qui réduit le nombre d'itérations de $\mathcal{O}(L^2)$ à $\mathcal{O}(L)$ (listing~\ref{lst:sor}).
+
+\begin{lstlisting}[style=mypython,caption={Relaxation rouge-noir (\texttt{laplace\_dla.py}, commentaires abrégés).},label=lst:sor]
+def resoudre_laplace(u, inconnues, tolerance=1e-10, n_max=20000, omega=None):
+    if omega is None:
+        omega = omega_optimal(u.shape[0])
+    noires, rouges = damier(u.shape)
+    masques = [(inconnues & noires)[1:-1, 1:-1], (inconnues & rouges)[1:-1, 1:-1]]
+    centre = u[1:-1, 1:-1]                     #vue sur u (pas une copie)
+    for iteration in range(n_max):
+        plus_grande_variation = 0.0
+        for masque in masques:
+            moyenne = 0.25 * (u[2:, 1:-1] + u[:-2, 1:-1] + u[1:-1, 2:] + u[1:-1, :-2])
+            variation = np.where(masque, omega * (moyenne - centre), 0.0)
+            centre += variation
+            plus_grande_variation = max(plus_grande_variation, np.abs(variation).max())
+        if plus_grande_variation < tolerance:
+            return u, iteration + 1
+    return u, n_max
+\end{lstlisting}
+
+Le critère d'arrêt (plus grande variation inférieure à la tolérance) sous-estime l'erreur restante. Avec une tolérance de $10^{-10}$, l'histogramme des probabilités montrait un pic vers $10^{-11}$ ; avec $10^{-13}$, ce pic se déplaçait vers $10^{-14}$. C'est donc la précision du calcul et non de la physique. Nous utilisons $10^{-13}$ et ne traçons que les valeurs supérieures à $10^{-11}$.
+
+Pour le modèle $\eta$ (convention de \citealp{niemeyer1984} : $u = 0$ sur l'agrégat seulement), l'équation de Laplace est résolue à chaque particule ajoutée. On repart à chaque fois de la solution précédente (« démarrage à chaud »), avec une tolérance de $10^{-6}$, ce qui limite les agrégats à quelques centaines de particules.
+
+\section{Gélification : deux modèles}\label{s:num_gel}
+
+Dans une boîte $150\times150$ à parois réfléchissantes, on place des germes au hasard. On dit qu'il y a gel quand un amas connexe (étiqueté par \texttt{scipy.ndimage.label}) relie deux parois opposées. Nous avons utilisé successivement deux façons de fournir les monomères.
+\begin{itemize}
+    \item \textbf{Modèle A (séquentiel).} Les monomères sont lâchés un par un en un site uniforme de la boîte, et chacun marche jusqu'à se fixer. Les sauts utilisent une carte des distances à l'agrégat recalculée toutes les $50$ particules, corrigée par la distance aux particules ajoutées depuis.
+    \item \textbf{Modèle B (simultané).} Tous les monomères sont présents dès le départ et diffusent en même temps, ce qui est la physique d'une solution. Le calcul est vectorisé avec \texttt{numpy}. Deux bugs ont dû être corrigés : deux marcheurs pouvaient se fixer sur la même case au même pas, ce qui faisait perdre environ $10\,\%$ de la masse ; et un marcheur « perdant » entouré de cases pleines ne pouvait plus bouger, ce qui bloquait la simulation.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Résultats}\label{c:res}
+
+Sauf mention contraire, les incertitudes sont des erreurs statistiques (écart-type divisé par la racine du nombre d'agrégats indépendants).
+
+\section{DLA sur réseau carré}\label{s:base}
+
+La figure~\ref{fig:base} montre un agrégat de $5000$ particules, obtenu en $7$ secondes ($5486$ particules lancées). Il est désormais isotrope et son histogramme des rayons suit la loi $D\,a\,r^{D-1}$ prévue à la section~\ref{s:obs}, sans paramètre libre (les valeurs de $a$ et $D$ viennent de l'ajustement masse-rayon), jusqu'à environ $r_{\max}/2$. La masse-rayon donne $D = 1{,}67$ et le rayon de giration $D = 1{,}68$, tandis que le box-counting donne $1{,}49$. Ce dernier ne dispose que de $6$ tailles de boîtes sur un objet de cette taille et sous-estime nettement $D$ ; nous ne l'utilisons plus dans la suite.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{dla_base.png}
+    \caption{Agrégat de 5000 particules (couleur : ordre d'arrivée), histogramme des rayons avec la courbe attendue $D\,a\,r^{D-1}$, et loi masse-rayon. L'ajustement est limité à $3 \le r \le r_{\max}/2$, car la zone extérieure, encore en croissance, n'est pas remplie.}
+    \label{fig:base}
+\end{figure}
+
+\section{Reproduction de l'article}\label{s:repro}
+
+\paragraph{Fonction de corrélation.} Comme \citet{witten1983}, nous moyennons $c(r)$ sur six agrégats (de 3000 particules) et ajustons entre $r = 3$ et $r = 27$ (figure~\ref{fig:cr}, table~\ref{t:table1}). L'accord est bon. La courbe passe sous la loi de puissance quand $r$ approche du rayon de giration, comme sur la figure 3 de l'article.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.62\linewidth]{correlation_table1.png}
+    \caption{Fonction de corrélation densité-densité moyennée sur 6 agrégats. Les barres d'erreur représentent la dispersion entre agrégats (même convention que l'article).}
+    \label{fig:cr}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Mesure & \citet{witten1983} & Ce travail \\
+\midrule
+$A$ (ajusté sur $r = 3$--$27$) & $0{,}343 \pm 0{,}004$ & $0{,}352 \pm 0{,}015$ \\
+$D = 2 - A$ & $1{,}66$ & $1{,}65$ \\
+$c(r)$ & $0{,}43\, r^{-0{,}34}$ & $0{,}44\, r^{-0{,}35}$ \\
+$D$ (rayon de giration) & $1{,}70 \pm 0{,}02$ & $1{,}69 \pm 0{,}02$ \\
+$D$ ($S(q) - 1$, $q \in [5/R_g;\,0{,}7]$) & --- & $1{,}71$ ($\pm 0{,}1$ selon le domaine) \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison avec la table I de \citet{witten1983}, pour 6 agrégats de 3000 particules.}\label{t:table1}
+\end{table}
+
+\paragraph{Facteur de structure.} Moyenné sur les mêmes six agrégats, $S(q) - 1$ suit $q^{-1{,}715}$ (figure~\ref{fig:sq}). Ajuster $S$ lui-même donnerait $q^{-1{,}45}$. Le domaine utilisable est étroit : en dessous de $q \sim 5/R_g$, on voit l'agrégat entier ; au-dessus de $q \sim 1$, le réseau rend $S - 1$ négatif, puisque deux particules ne peuvent pas être à moins d'une maille. Selon les bornes choisies, la pente varie d'environ $\pm 0{,}1$, ce qui fait de $S(q)$ la mesure la moins précise des trois.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.62\linewidth]{facteur_structure.png}
+    \caption{Facteur de structure moyenné sur 6 agrégats : $S(q)$ (gris) et $S(q) - 1$ (bleu).}
+    \label{fig:sq}
+\end{figure}
+
+\section{Universalité vis-à-vis du collage}\label{s:univ}
+
+La figure~\ref{fig:univ} compare des agrégats de 3000 particules pour plusieurs règles de collage. Le panneau compensé $r^{0{,}34}c(r)$ est horizontal là où l'on a la même loi que la DLA. Il l'est pour $s = 1$ et $s = 0{,}5$. Pour $s = 0{,}1$ et le modèle $t = 0{,}1$, la longueur $\lambda$ (équation~\ref{eq:lambda}) vaut $10$ mailles, et même $100$ pour une pointe du modèle $t$, puisque $s = t^2$ quand $B = 1$. Elle est comparable à la taille de l'agrégat : on ne peut pas voir le régime en loi de puissance, et l'agrégat $t = 0{,}1$ est compact.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{universalite_collage.png}
+    \caption{Agrégats de 3000 particules pour différentes probabilités de collage, leur $c(r)$, et $c(r)$ compensé par $r^{0{,}34}$.}
+    \label{fig:univ}
+\end{figure}
+
+Pour tester réellement la prédiction, nous avons fait croître un agrégat de $25\,000$ particules avec $s = 0{,}1$ ($r_{\max} \simeq 240$, 3 minutes de calcul). La pente locale de $c(r)$ est donnée dans la table~\ref{t:s01}. Sous $\lambda$, les branches sont épaissies (pente faible) ; au-dessus de $2\lambda$ environ, on retrouve exactement la pente $-0{,}34$ de la DLA, avant la coupure due à la taille finie. C'est le comportement décrit par \citet{witten1983} (leur figure 6).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Domaine de $r$ & 2--8 & 10--35 & 20--60 & 30--90 & 40--120 \\
+\midrule
+Pente de $c(r)$ & $-0{,}25$ & $-0{,}30$ & $\mathbf{-0{,}34}$ & $-0{,}37$ & $-0{,}46$ \\
+\bottomrule
+\end{tabular}
+\caption{Pente locale de $c(r)$ pour un agrégat de $25\,000$ particules avec $s = 0{,}1$ ($\lambda = 10$).}\label{t:s01}
+\end{table}
+
+\section{Écrantage et analogie électrostatique}\label{s:ecran}
+
+\paragraph{Écrantage.} Sur un agrégat de 3000 particules, seules $0{,}3\,\%$ des particules de la seconde moitié de la croissance se sont fixées à moins de la moitié du rayon atteint à la fin de la première moitié. En lançant $20\,000$ sondes sur l'agrégat figé, la moitié intérieure ($r < r_{\max}/2$) n'en reçoit que $1\,\%$, contre $48\,\%$ pour le quart extérieur ($r > 3r_{\max}/4$) (figure~\ref{fig:ecran}). L'intérieur est gelé : les branches extérieures captent les particules avant qu'elles n'y pénètrent.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{ecrantage.png}
+    \caption{Gauche : première et seconde moitié des particules (équivalent de la figure 1b de l'article). Centre : probabilité d'arrivée mesurée avec $20\,000$ sondes. Droite : probabilité de croissance et masse cumulées en fonction de $r/r_{\max}$.}
+    \label{fig:ecran}
+\end{figure}
+
+\paragraph{Laplace contre marcheurs.} Sur un agrégat de 2000 particules ($r_{\max} = 79$, $R_{\text{ext}} = 148$), la relaxation converge en 1483 itérations. Sur les 449 sites du périmètre atteints au moins 20 fois par les $10^5$ sondes, l'écart relatif entre les deux méthodes a une moyenne de $+0{,}02$ et un écart-type de $0{,}135$, alors que le seul bruit de comptage en donnerait $0{,}108$ (figure~\ref{fig:laplace}). Le petit excès est compatible avec le cercle extérieur, placé à $1{,}9\,r_{\max}$ au lieu de l'infini. L'analogie électrostatique est donc vérifiée site par site. L'équation de Laplace donne en outre accès aux sites trop écrantés pour être jamais atteints par les sondes : 153 des 1649 sites du périmètre ont une probabilité de croissance inférieure à $10^{-9}$. Les probabilités couvrent ainsi plus de neuf décades.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{laplace_contre_marcheurs.png}
+    \caption{Probabilités de croissance par Laplace et par $10^5$ sondes (les sites jamais atteints sont reportés sous la ligne $1/10^5$), potentiel $u$ autour de l'agrégat, et distribution des probabilités de croissance.}
+    \label{fig:laplace}
+\end{figure}
+
+\paragraph{Modèle $\eta$.} La table~\ref{t:eta} et la figure~\ref{fig:eta} montrent la transition continue entre le modèle d'Eden ($\eta = 0$, compact) et des agrégats presque linéaires ($\eta = 4$). Le cas $\eta = 1$ redonne la dimension de la DLA. Pour Eden, le rayon de giration donne $D = 2{,}18 > 2$, ce qui est impossible dans le plan. La raison est que, dans ce modèle, les trous intérieurs continuent à se boucher : la densité augmente avec le temps et $n$ croît plus vite que $R_g^2$. C'est un effet transitoire de taille finie, et la méthode masse-rayon, qui porte sur l'agrégat final, donne bien $1{,}98$. L'agrégat $\eta = 4$ ressemble fortement à celui de notre première version buggée (figure~\ref{fig:ancien}). Ce n'est pas un hasard : en ne laissant survivre que les particules nées en face de la pointe la plus avancée, le cercle de destruction trop proche favorisait les pointes comme le fait un grand $\eta$.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+$\eta$ & 0 (Eden) & 0,5 & 1 (DLA) & 2 & 4 \\
+\midrule
+Particules & 2374 & 1205 & 594 & 352 & 110 \\
+$D$ (masse-rayon) & 1,98 & 1,81 & 1,68 & 1,39 & 1,10 \\
+$D$ (rayon de giration) & 2,18 & 1,79 & 1,66 & 1,34 & 1,16 \\
+\bottomrule
+\end{tabular}
+\caption{Dimension en fonction de $\eta$ (un seul agrégat par valeur, croissance arrêtée quand $r_{\max} = R_{\text{ext}}/2$). Ces valeurs indiquent une tendance, pas des mesures précises.}\label{t:eta}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{modele_eta.png}
+    \caption{Agrégats du modèle $\eta$, du modèle d'Eden ($\eta = 0$) à des structures presque linéaires ($\eta = 4$).}
+    \label{fig:eta}
+\end{figure}
+
+\section{Effet d'un courant}\label{s:res_courant}
+
+La figure~\ref{fig:courant} montre des agrégats de 4000 particules soumis à un courant dirigé vers le bas. L'agrégat pousse \emph{contre} le courant, vers l'amont, d'où arrivent les particules. Quand $\varepsilon$ augmente, il faut lancer beaucoup plus de particules, car celles injectées en aval sont emportées puis détruites (table~\ref{t:courant}). Le $D$ estimé par le rayon de giration passe de $1{,}75$ à $1{,}97$, mais le box-counting ne donne pas la même valeur. À cette taille, l'agrégat est anisotrope et en plein changement de régime ($\ell_c$ va de $10$ à $0{,}8$ maille) : nous ne donnons pas de valeur asymptotique. Deux approximations sont à garder en tête. L'injection uniforme sur le cercle n'est exacte que sans courant (avec courant, les particules venues de l'infini arrivent surtout par l'amont). Et pour $\varepsilon$ proche de $1$, la diffusion sur réseau devient anisotrope : la variance par pas le long du courant vaut $1/2 - \varepsilon^2/4$, contre $1/2$ perpendiculairement.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{courant_comparaison.png}
+    \caption{DLA avec courant vers le bas pour $\varepsilon = 0$, $0{,}05$, $0{,}2$ et $0{,}6$, avec pour chacun $R_g$ en fonction de $n$ (pentes de référence $1/1{,}71$ et $1/2$).}
+    \label{fig:courant}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+$\varepsilon$ & 0 & 0,05 & 0,2 & 0,6 \\
+\midrule
+$\ell_c = 1/(2\varepsilon)$ & $\infty$ & 10 & 2,5 & 0,8 \\
+Particules lancées (pour 4000 collées) & 4605 & 11\,893 & 17\,513 & 20\,389 \\
+$D$ (rayon de giration) & 1,75 & 1,75 & 1,88 & 1,97 \\
+$D$ (box-counting) & 1,51 & 1,51 & 1,62 & 1,67 \\
+\bottomrule
+\end{tabular}
+\caption{DLA avec courant, 4000 particules collées.}\label{t:courant}
+\end{table}
+
+\section{Obstacles}\label{s:res_obs}
+
+La figure~\ref{fig:obstacles} montre quatre configurations.
+\begin{itemize}
+    \item Le \emph{rocher} crée une ombre : les branches le contournent, et la zone située derrière lui, vue depuis la graine, reste vide.
+    \item L'agrégat enfermé dans une \emph{cage} ne grandit que vers l'ouverture, en sort, puis se développe à l'extérieur ; l'intérieur de la cage reste presque vide. La simulation s'arrête à 2714 particules, quand l'agrégat atteint le bord de la grille.
+    \item Avec un \emph{mur percé d'une fente} et un courant qui pousse les particules vers le mur ($\varepsilon = 0{,}1$), l'agrégat traverse la fente puis s'étale contre le mur, face au courant. Seule une particule lancée sur $3{,}5$ se fixe.
+    \item Dans le \emph{milieu poreux}, les branches suivent les chemins libres.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\linewidth]{obstacles.png}
+    \caption{DLA avec obstacles (en gris) : rocher, cage ouverte à droite, mur avec fente et courant vers la gauche, milieu poreux ($25\,\%$ d'obstacles dans un disque de rayon 70).}
+    \label{fig:obstacles}
+\end{figure}
+
+Pour le milieu poreux, nous avons mesuré $D$ en fonction de la densité d'obstacles (table~\ref{t:poreux}, figure~\ref{fig:poreux}). Au-delà de la densité $1 - 0{,}5927 = 0{,}407$, les sites libres ne percolent plus \citep{stauffer1994} : la graine est enfermée dans un îlot et l'agrégat ne peut plus grandir. Jusqu'à $0{,}35$, nous ne voyons pas de tendance nette au-dessus du bruit, car les agrégats sont petits (rayon 50 à 70) et la dispersion entre tirages est de l'ordre de $0{,}1$. Près du seuil ($0{,}38$), $D$ baisse nettement : l'espace libre est lui-même un réseau de chemins tortueux, et l'agrégat ne peut pas être plus « épais » que lui. Conclure proprement demanderait davantage de tirages et des milieux plus grands ; c'est déjà le calcul le plus long du projet (15 minutes).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+Densité d'obstacles & 0 & 0,10 & 0,20 & 0,30 & 0,35 & 0,38 \\
+\midrule
+$D$ & 1,76(4) & 1,66(3) & 1,71(3) & 1,57(6) & 1,69(7) & 1,46(6) \\
+\bottomrule
+\end{tabular}
+\caption{Dimension (rayon de giration) dans un milieu poreux aléatoire, 3 tirages de 1500 particules. Le chiffre entre parenthèses est l'incertitude sur le dernier chiffre.}\label{t:poreux}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.58\linewidth]{obstacles_poreux_dimension.png}
+    \caption{Dimension de la DLA en fonction de la densité d'obstacles. Le trait pointillé marque le seuil de percolation des sites libres.}
+    \label{fig:poreux}
+\end{figure}
+
+\section{Dimension 3}\label{s:res3d}
+
+Un agrégat de $20\,000$ particules sur réseau cubique (figure~\ref{fig:3d}) nécessite $37\,640$ lancers. En 3D, la marche aléatoire n'est pas récurrente : partie d'un site, elle ne revient jamais avec une probabilité d'environ $0{,}66$ \citep{polya1921}, et beaucoup de particules partent à l'infini. Les résultats sont résumés dans la table~\ref{t:3d}. Le rayon de giration redonne exactement la valeur de \citet{meakin1983}. La coupe a bien une dimension proche de $D - 1$. La projection devient plus opaque à mesure que l'agrégat grandit : la densité projetée $\sigma$ passe de $2{,}2$ à $3{,}8$ particules par colonne, et la projection couvre $79\,\%$ du disque central. Mais $\sigma$ croît comme $R^{0{,}38}$, moins vite que le $R^{0{,}5}$ attendu, sur la gamme de tailles accessible ($R$ de 16 à 77).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Mesure & Attendu & Ce travail \\
+\midrule
+$D$ (rayon de giration) & $2{,}51 \pm 0{,}06$ \citep{meakin1983} & $2{,}51$ \\
+$D$ (masse-rayon, $r < r_{\max}/2$) & --- & $2{,}31$ \\
+Coupe (tranche de 5 mailles) & $D - 1 \simeq 1{,}5$ & $1{,}46$ \\
+Densité projetée $\sigma(R)$ & $\propto R^{D-2} = R^{0{,}51}$ & $\propto R^{0{,}38}$ \\
+\bottomrule
+\end{tabular}
+\caption{DLA en dimension 3 (un agrégat de $20\,000$ particules).}\label{t:3d}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{dla_3d.png}
+    \caption{DLA en 3D : agrégat, projection, coupe, rayon de giration, lois masse-rayon de l'agrégat et de la coupe avec la densité projetée, et position des dimensions mesurées par rapport aux bornes $d-2 \le D \le d$ (figure 9 de l'article).}
+    \label{fig:3d}
+\end{figure}
+
+\section{Gélification}\label{s:res_gel}
+
+\paragraph{Modèle A.} La concentration au gel varie très peu avec la concentration de germes : $c_{\text{gel}}$ passe de $0{,}42$ (3 germes) à $0{,}57$ (200 germes). Un ajustement donne $c_{\text{gel}} \propto c_0^{0{,}057}$ au lieu de $c_0^{0{,}145}$ (figure~\ref{fig:gel}), soit une dimension effective $2(1 - 0{,}057) = 1{,}89$. La cause est qu'un monomère lâché quand l'agrégat est déjà grand peut apparaître dans un de ses fjords et le combler : les agrégats deviennent compacts à grande échelle.
+
+\paragraph{Modèle B.} Quand tous les monomères diffusent en même temps, une zone appauvrie se forme autour de chaque agrégat et la structure ramifiée est préservée. Mais les agrégats voisins s'écrantent mutuellement : la région qui les sépare est vidée de ses monomères avant d'être comblée, et ils ne se touchent presque jamais (table~\ref{t:gelB}). Avec 6 germes, les quelques grands amas traversent la boîte parce qu'ils touchent les parois, ce qui est un effet de boîte finie plutôt qu'un gel. Avec 25 ou 100 germes, il n'y a pas de gel, bien que toute la masse ait été déposée.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Germes (boîte $150\times150$, $c = 0{,}3$) & 6 & 25 & 100 \\
+\midrule
+Amas séparés à la fin & 4 & 22 & 90 \\
+Gel & oui & non & non \\
+\bottomrule
+\end{tabular}
+\caption{Modèle B : tous les monomères diffusent simultanément.}\label{t:gelB}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{gelification.png}
+    \caption{Gauche : modèle A au moment du gel (25 germes). Centre : modèle B à la fin (25 germes, 22 amas). Une couleur par amas connexe. Droite : $c_{\text{gel}}$ en fonction de $c_0$ pour le modèle A, comparé à la pente $0{,}145$ de l'article.}
+    \label{fig:gel}
+\end{figure}
+
+L'estimation \eqref{eq:gel} suppose que les agrégats s'interpénètrent dès que $c_0R^d \simeq 1$. Avec des agrégats \emph{fixes} qui croissent par DLA, nous ne l'observons pas. Dans un gel réel, les agrégats diffusent eux-mêmes et se collent entre eux (agrégation amas-amas, \citealp{meakin1983cca,kolb1983}), ce que nous n'avons pas simulé. Il faut ajouter que l'exposant $0{,}145$ est si petit qu'un gel dilué ($c_{\text{gel}} \sim 0{,}05$) demanderait $c_0 \sim 10^{-9}$, une concentration hors de portée de nos simulations.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Discussion}\label{c:disc}
+
+\paragraph{Ce qui est solide.} Les dimensions obtenues par le rayon de giration et par la fonction de corrélation reproduisent l'article dans les barres d'erreur, en 2D comme en 3D. L'universalité vis-à-vis de la probabilité de collage est confirmée sur un grand agrégat, et l'analogie électrostatique est vérifiée site par site. Ces résultats reposent sur des méthodes indépendantes (marcheurs, transformée de Fourier, relaxation) qui se recoupent.
+
+\paragraph{Les estimateurs de $D$ ne sont pas équivalents.} Sur des agrégats de quelques milliers de particules, les différentes méthodes donnent des valeurs qui diffèrent de $0{,}05$ à $0{,}2$. La méthode masse-rayon sous-estime $D$ si l'on inclut la zone extérieure, qui n'est pas remplie ; le box-counting le sous-estime faute de tailles de boîtes ; le rayon de giration le surestime quand la densité évolue pendant la croissance (modèle d'Eden). Toute valeur de $D$ doit donc être accompagnée de sa méthode et de son domaine d'ajustement. Le choix de ce domaine est une source d'erreur systématique, de l'ordre de $\pm 0{,}05$, qui s'ajoute à l'erreur statistique.
+
+\paragraph{Effets de taille finie.} Les résultats les moins nets (courant, milieu poreux, projection 3D) concernent des situations où une longueur supplémentaire ($\ell_c$, la taille des pores, $\sigma \propto R^{0{,}5}$) n'est pas très petite devant la taille de l'agrégat. Il faudrait des agrégats nettement plus grands. Le code Python pur limite la taille accessible à quelques dizaines de milliers de particules. Une compilation (par exemple avec \texttt{numba}) ou un langage compilé permettrait de gagner un à deux ordres de grandeur.
+
+\paragraph{Approximations du modèle.} L'injection uniforme est exacte sans courant (section~\ref{s:cercles}), mais approchée avec courant. La destruction des particules et les sauts sur réseau sont des approximations contrôlées, que nous avons vérifiées numériquement (section~\ref{s:sauts}).
+
+\paragraph{Ce qui n'a pas été fait.} Le test d'universalité vis-à-vis du réseau (réseau triangulaire, DLA hors réseau, figure 4 de l'article) n'a pas été fait. On pourrait aussi étudier le spectre multifractal de la mesure harmonique, dont la figure~\ref{fig:laplace} montre qu'elle s'étale sur plus de neuf décades, ainsi que la loi de croissance temporelle $N \propto t^{D/(D-1)}$ (équation 35 de l'article), qui nécessite un temps physique et donc des marcheurs simultanés comme dans le modèle B. Pour une gélification réaliste, il faudrait l'agrégation amas-amas.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusion}
+
+Nous avons simulé l'agrégation limitée par la diffusion et reproduit les résultats numériques principaux de \citet{witten1983} : $A = 0{,}352 \pm 0{,}015$ et $D = 1{,}69 \pm 0{,}02$ en 2D, et $D = 2{,}51$ en 3D. Le travail a d'abord consisté à comprendre pourquoi une première implémentation, qui semblait raisonnable, produisait un agrégat unilatéral : un cercle de destruction trop proche sélectionnait les particules qui arrivaient sur la pointe la plus avancée. Nous avons ensuite montré que l'injection uniforme sur un cercle est exacte en 2D, et accéléré les simulations par des sauts dont la loi, uniforme ou de von Mises en présence d'un courant, a été établie puis vérifiée.
+
+Le cœur physique du modèle, l'analogie électrostatique, a été vérifié directement : les probabilités de croissance calculées par l'équation de Laplace coïncident avec celles des marcheurs, et elles s'étalent sur plus de neuf décades, ce qui quantifie l'écrantage. Le modèle $\eta$ relie continûment le modèle d'Eden, compact, à la DLA puis à des structures quasi linéaires. L'universalité prédite par l'article pour une probabilité de collage $s < 1$ est retrouvée au-delà de la longueur $\lambda = 1/s$.
+
+Les extensions montrent qu'un courant fait croître l'agrégat vers l'amont et le densifie, et que des obstacles créent des ombres et canalisent la croissance, sans changer nettement la dimension tant que le milieu reste loin du seuil de percolation. Enfin, l'estimation de l'article pour la gélification ne se vérifie pas avec des agrégats fixes. Selon la manière d'introduire les monomères, les agrégats se compactent ou s'écrantent mutuellement : l'argument suppose une interpénétration que seule l'agrégation amas-amas pourrait fournir.
+
+\pagebreak
+
+\bibliographystyle{plainnat}
+\bibliography{bibliography.bib}
+\addcontentsline{toc}{chapter}{\bibname}
+
+\pagebreak
+\appendix
+\chapter{Organisation du code}\label{a:code}
+
+Tous les fichiers se lancent avec \texttt{python3 nom\_du\_fichier.py} depuis la racine du dépôt et enregistrent leurs figures dans le dossier \texttt{figures/}. Les durées indiquées sont celles mesurées sur la machine utilisée pour ce rapport.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.26\linewidth}p{0.52\linewidth}r}
+\toprule
+Fichier & Contenu & Durée \\
+\midrule
+\texttt{premier\_code.py} & DLA de base (version corrigée), trois estimateurs de $D$ & 10 s \\
+\texttt{code\_courant.py} & DLA avec courant & 10 s \\
+\texttt{code\_obstacles.py} & moteur complet (obstacles, courant, $s$, $t$) importé par les autres fichiers ; quatre configurations et étude du milieu poreux & 1,5 + 15 min \\
+\texttt{analyse\_dla.py} & $c(r)$, table I, universalité, $S(q)$, écrantage & 2 min \\
+\texttt{laplace\_dla.py} & Laplace contre marcheurs, modèle $\eta$ & 6 min \\
+\texttt{dla\_3d.py} & DLA en 3D, projection, coupe & 2 min \\
+\texttt{gelification.py} & modèles A et B de gélification & 1,5 min \\
+\bottomrule
+\end{tabular}
+\caption{Fichiers du projet.}\label{t:fichiers}
+\end{table}
+
+\chapter{Paramètres des simulations}\label{a:param}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.38\linewidth}p{0.52\linewidth}}
+\toprule
+Simulation & Paramètres \\
+\midrule
+DLA de base (fig.~\ref{fig:base}) & grille $401^2$, 5000 particules \\
+Table I (fig.~\ref{fig:cr}, \ref{fig:sq}) & 6 agrégats de 3000 particules, grille $401^2$, ajustement $r = 3$--$27$ \\
+Universalité (fig.~\ref{fig:univ}) & 3000 particules ; grand agrégat : $25\,000$ particules, grille $901^2$ \\
+Écrantage (fig.~\ref{fig:ecran}) & 3000 particules, $20\,000$ sondes \\
+Laplace (fig.~\ref{fig:laplace}) & 2000 particules, grille $301^2$, $R_{\text{ext}} = 148$, $10^5$ sondes, tolérance $10^{-13}$ \\
+Modèle $\eta$ (fig.~\ref{fig:eta}) & grille $151^2$, $R_{\text{ext}} = 73$, arrêt à $r_{\max} = R_{\text{ext}}/2$, tolérance $10^{-6}$ \\
+Courant (fig.~\ref{fig:courant}) & grille $501^2$, 4000 particules, courant vers le bas \\
+Obstacles (fig.~\ref{fig:obstacles}) & grille $241^2$ ; rocher de rayon 12 à 35 mailles ; cage de demi-côté 25, ouverture 6 ; mur à 20 mailles, fente 7, $\varepsilon = 0{,}1$ ; poreux $25\,\%$, rayon 70 \\
+3D (fig.~\ref{fig:3d}) & grille $201^3$, $20\,000$ particules \\
+Gélification (fig.~\ref{fig:gel}) & boîte $150^2$ ; modèle A : 3 tirages par valeur de $c_0$ ; modèle B : $c = 0{,}3$ \\
+\bottomrule
+\end{tabular}
+\caption{Paramètres utilisés pour chaque figure.}\label{t:param}
+\end{table}
+
+\end{document}
