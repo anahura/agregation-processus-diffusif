@@ -49,6 +49,9 @@ def simu_3d(taille, n_part):
                 z = int(z + longueur * gz / norme)
                 continue
 
+            if x < 1 or x >= taille - 1 or y < 1 or y >= taille - 1 or z < 1 or z >= taille - 1:
+                break
+
             # test des 6 voisins
             if (grille[x + 1, y, z] == 1 or grille[x - 1, y, z] == 1 or
                 grille[x, y + 1, z] == 1 or grille[x, y - 1, z] == 1 or
