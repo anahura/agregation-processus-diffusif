@@ -1,0 +1,434 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%% Rapport de projet : DLA (PF2AY020)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[12pt,oneside,openany]{book}
+\usepackage{natbib}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[x11names,dvipsnames]{xcolor}
+\usepackage{microtype}
+\usepackage{fourier}
+\usepackage[a4paper, left=75pt, right=75pt, top=75pt, bottom=75pt]{geometry}
+
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}}
+
+\usepackage{listings}
+\definecolor{codegray}{gray}{0.95}
+\definecolor{codeblue}{rgb}{0.0,0.0,0.6}
+\lstdefinestyle{mypython}{
+    backgroundcolor=\color{codegray},
+    language=Python,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{codeblue}\bfseries,
+    stringstyle=\color{brown},
+    commentstyle=\color{gray}\itshape,
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=10pt,
+    showstringspaces=false,
+    tabsize=4,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{black},
+    literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ù}{{\`u}}1
+             {û}{{\^u}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {²}{{$^2$}}1
+}
+
+\raggedbottom
+
+\usepackage{fancyhdr}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\pagestyle{fancy}
+
+\usepackage{titlesec}
+\titleformat{\chapter}
+   {\normalfont\LARGE\bfseries}{\thechapter}{1em}{}
+\titlespacing{\chapter}{0pt}{20pt}{12pt}
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\vspace{10pt}}{}{}
+\makeatother
+
+% Eviter les grands blancs autour des figures
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{4pt}
+
+\usepackage{float}
+\floatstyle{plaintop}
+\restylefloat{table}
+
+\usepackage[font=small,labelfont=bf,tableposition=top]{caption}
+
+\usepackage[plainpages=false,
+        pdfpagelabels,
+        hyperindex=true,
+        colorlinks=true,
+        citecolor=Blue,
+        urlcolor=Blue,
+        linkcolor=Blue]{hyperref}
+
+\graphicspath{ {figures/} }
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+
+\frontmatter
+
+\begin{document}
+
+\selectlanguage{french}
+
+\begin{titlepage}
+	\clearpage\thispagestyle{empty}
+	\centering
+
+    \includegraphics[scale=0.4]{figures/logo_UP.pdf}
+
+    {\large M1 Physique fondamentale / appliquée
+
+    \medskip
+
+    PF2AY020 Physique numérique
+
+    \medskip
+
+    Rapport de projet
+    }
+
+    \vspace{\stretch{5}}
+
+	{\Huge \textbf{Agrégation limitée par la diffusion}} \\[0.6em]
+	{\Large Simulation du modèle de Witten et Sander,\\ prédictions d'échelle et extensions}
+
+	\vspace{\stretch{5}}
+
+	{\Large \bf HADID Ales \\
+    }
+	\vspace{\stretch{10}}
+
+	{\large Année universitaire 2026-2027 \par}
+
+	\pagebreak
+
+\end{titlepage}
+
+\chapter*{Résumé}
+
+Ce rapport présente des simulations en Python du modèle d'agrégation limitée par la diffusion (DLA) de \citet{witten1983}. Dans un premier temps, on reproduit les principaux résultats de l'article sur réseau carré 2D, et sur 6 agrégats de 3000 particules on trouve $A = 0{,}333 \pm 0{,}012$ ($D = 2 - A = 1{,}67$) et $D(R_g) = 1{,}70 \pm 0{,}02$, puis on vérifie le rôle de la probabilité de collage, l'écrantage et le lien avec l'équation de Laplace. On teste ensuite numériquement plusieurs prédictions de l'article, soit la DLA en 3D, les lois d'échelle pour la coupe plane et la projection, ainsi que la gélification multi-germes. Enfin, on étend le modèle au-delà de l'article en ajoutant un courant uniforme et des obstacles réfléchissants, dont un milieu poreux aléatoire.
+
+\clearpage
+
+\tableofcontents{}
+
+\clearpage
+\mainmatter
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}\label{c:intro}
+
+Dans plusieurs systèmes physiques (suie, dépôts électrochimiques, dendrites), la croissance d'un objet est limitée par la diffusion des particules jusqu'à sa surface. On obtient alors des structures très ramifiées qui ont une géométrie fractale.
+
+\citet{witten1981,witten1983} ont proposé un modèle simple, la DLA (\emph{Diffusion-Limited Aggregation}), pour reproduire ce phénomène, où on place une graine au centre d'un réseau, on injecte une particule loin du centre, elle fait une marche aléatoire et elle se colle dès qu'elle touche l'agrégat. En 2D, cette règle élémentaire donne des agrégats de dimension fractale $D \simeq 1{,}71$.
+
+Le travail présenté ici s'organise en trois étapes, avec d'abord la reproduction en Python des principaux résultats de \citet{witten1983} en 2D (dimension fractale, fonction de corrélation, probabilité de collage, écrantage et analogie avec Laplace), ensuite le test numérique de conséquences et prédictions d'échelle discutées dans l'article (passage en 3D, coupe, projection et gélification), et enfin deux extensions hors de l'article avec un courant uniforme et des obstacles.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Modélisation}\label{c:model}
+
+\section{Modèle sur réseau et lien avec l'équation de Laplace}\label{s:laplace}
+
+On travaille sur un réseau carré de pas $1$ avec une graine au centre au départ. À chaque pas, la particule se déplace vers un de ses 4 voisins avec une probabilité $1/4$. Elle s'arrête dès qu'elle arrive sur une case vide à côté d'une case occupée ; l'ensemble de ces cases forme le \emph{périmètre} de l'agrégat.
+
+Si on note $u(\vect{x}, k)$ la probabilité que la particule soit en $\vect{x}$ au pas $k$, on a :
+\begin{equation}\label{eq:marche}
+    u(\vect{x}, k+1) = \frac{1}{4} \sum_{\vect{l}} u(\vect{x} + \vect{l}, k),
+\end{equation}
+où $\vect{l}$ parcourt les 4 directions du réseau. En soustrayant $u(\vect{x}, k)$ de chaque côté, on retrouve l'équation de diffusion discrète $\partial_t u = \mathcal{D}\nabla^2 u$ avec $\mathcal{D} = 1/4$. Comme l'agrégat grossit lentement devant la diffusion, on peut prendre $\partial_t u = 0$ \citep{witten1983}, ce qui donne l'équation de Laplace :
+\begin{equation}\label{eq:laplace}
+    \nabla^2 u = 0, \qquad u = 0 \text{ sur l'agrégat et son périmètre}, \qquad u \to u_\infty \text{ loin}.
+\end{equation}
+C'est la même équation que le potentiel électrique autour d'un conducteur mis à la masse. La probabilité de collage sur une case du périmètre dépend du flux qui y arrive, donc de $\vect{n}\cdot\nabla u$ (l'analogue du champ électrique). Par effet de pointe, les extrémités des branches reçoivent beaucoup plus de particules que les creux, ce qui explique la formation de branches et l'écrantage de l'intérieur de l'amas.
+
+\section{Mesure de la dimension fractale}\label{s:obs}
+
+Pour un agrégat de dimension fractale $D$, le nombre de particules à une distance inférieure à $r$ du centre suit $N(r) = a\,r^D$, et l'histogramme des rayons suit $\dd N/\dd r = D\,a\,r^{D-1}$. On peut aussi estimer $D$ avec le rayon de giration $R_g(n)$ pendant la croissance ($n \propto R_g^D$), ou par comptage de boîtes (\emph{box-counting}), où le nombre $N_b(s)$ de boîtes de taille $s$ contenant au moins une particule varie comme $s^{-D}$.
+
+Dans l'article de \citet{witten1983}, la mesure principale utilise la fonction de corrélation densité-densité ($\rho = 1$ sur une case occupée, $0$ sinon) :
+\begin{equation}\label{eq:cr}
+    c(\vect{r}) = \frac{1}{N}\sum_{\vect{r}'} \rho(\vect{r} + \vect{r}')\,\rho(\vect{r}'),
+\end{equation}
+moyennée sur les angles. Si $c(r) \propto r^{-A}$, alors en intégrant sur un disque de rayon $R$ on obtient $N(R) \propto \int_0^R c(r)\,r\,\dd r \propto R^{2-A}$, d'où $D = 2 - A$.
+
+\section{Courant et obstacles}\label{ss:courant}
+
+Pour ajouter un courant dans la direction unitaire $\vect{u}$, on biaise les probabilités des 4 pas :
+\begin{equation}\label{eq:biais}
+    p(\vect{l}) = \frac{1 + \varepsilon\,\vect{l}\cdot\vect{u}}{4}, \qquad 0 \le \varepsilon \le 1 .
+\end{equation}
+La somme vaut toujours $1$. La dérive moyenne vaut $\vect{v} = (\varepsilon/2)\,\vect{u}$ par pas, ce qui donne une longueur caractéristique $\ell_c = \mathcal{D}/v = 1/(2\varepsilon)$. Aux échelles inférieures à $\ell_c$, la diffusion domine ; aux grandes échelles devant $\ell_c$, la dérive moyenne l'emporte.
+
+Les obstacles sont simplement des cases interdites, et si une particule essaie d'y entrer elle reste sur sa case et ne s'y colle pas.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Méthode numérique}\label{c:num}
+
+Les scripts sont écrits en Python avec \texttt{numpy}, \texttt{matplotlib}, \texttt{scipy} (pour repérer les amas dans la gélification) et le module standard \texttt{random} (plus rapide que \texttt{np.random} dans la boucle interne). Chaque fichier est autonome et génère ses propres figures ; l'ensemble du code est disponible sur le dépôt GitHub du projet\footnote{\url{https://github.com/anahura/agregation-processus-diffusif}}. Un extrait adapté de la boucle principale est donné en annexe~\ref{c:annexe}.
+
+\section{Injection, destruction et sauts adaptatifs}\label{s:cercles}
+
+Chaque particule est injectée à un angle uniforme sur un cercle de rayon $r_{\text{inj}} = r_{\max} + 5$. Sans courant, ce choix repose sur la symétrie de rotation de la diffusion isotrope dans le continu (elle est approchée sur réseau carré dès que le rayon dépasse quelques mailles). Avec un courant ($\varepsilon > 0$), cette symétrie disparaît et l'injection uniforme sur le cercle introduit un biais.
+
+Pour éviter des marches trop longues, une particule qui dépasse un rayon $r_{\text{dest}}$ est supprimée. On prend $r_{\text{dest}} = 20\, r_{\text{inj}}$ sans courant et $r_{\text{dest}} = \min(3\,r_{\text{inj}},\, c - 2)$ en marche pas à pas (où $c$ est le demi-côté de la grille).
+
+Quand la particule est loin de l'agrégat ($d > r_{\max} + 4$) et qu'il n'y a ni courant ni obstacles, on accélère le calcul avec des sauts adaptatifs, et la particule saute directement sur un cercle de rayon $\ell = d - r_{\max} - 2$ autour d'elle. Un premier essai avec des sauts fixes de $15$ mailles faisait entrer des particules dans l'agrégat ; le saut adaptatif évite ce problème. Avec courant ou obstacles, on enlève les grands sauts et on garde la marche pas à pas.
+
+\section{Mise au point du code}\label{s:debug}
+
+La première version du code donnait un agrégat décentré, très peu peuplé et une dimension $D \simeq 0{,}01$ (figure~\ref{fig:ancien}). Ce comportement venait principalement du cercle de destruction placé trop près de l'injection ($r_{\text{dest}} = r_{\max} + 5$ pour $r_{\text{inj}} = r_{\max} + 4$), ce qui éliminait environ $95\,\%$ des particules dès les premiers pas et favorisait une seule direction. Deux autres erreurs faussaient aussi les mesures, puisque le collage n'était testé que sur la case visée au lieu des 4 voisins, et les particules détruites laissaient des zéros dans le tableau des rayons. On a donc éloigné $r_{\text{dest}}$, corrigé la règle de collage sur les 4 voisins orthogonaux (sans diagonales), agrandi la grille ($101 \to 401$) et corrigé l'orientation des figures avec \texttt{grille.T} et \texttt{origin='lower'}.
+
+\begin{figure}[!htb]
+    \centering
+    \includegraphics[width=0.76\linewidth]{ancien_code.png}
+    \caption{Sortie de la première version du code (grille $101\times 101$) : $9999$ particules lancées pour $515$ collées et $D = 0{,}01$.}
+    \label{fig:ancien}
+\end{figure}
+
+Pour les simulations avec obstacles, on place le cercle d'injection au-delà des obstacles ($r_{\text{inj}} = \max(r_{\max} + 5,\, r_{\text{obs}} + 3)$) pour ne pas injecter de particules à l'intérieur d'une cage. Dans le milieu poreux (disque d'obstacles de rayon $80$ sur grille $241\times 241$), on arrête la simulation dès que $r_{\max} \ge 78$ pour que l'agrégat reste entièrement dans la zone d'obstacles.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Résultats}\label{c:res}
+
+Les résultats sont regroupés en trois parties, avec la reproduction des principaux résultats 2D de \citet{witten1983}, le test numérique de plusieurs prédictions de l'article (3D, coupe, projection et gélification), puis deux extensions au-delà de l'article (courant et obstacles).
+
+\section{Reproduction : DLA 2D, corrélation et proba de collage}\label{s:base}
+
+La figure~\ref{fig:base} montre un agrégat de $5000$ particules ($5766$ lancées). L'agrégat est isotrope et l'histogramme des rayons suit bien $D\,a\,r^{D-1}$ jusqu'à environ $r_{\max}/2$. Au-delà, la zone extérieure est encore en train de pousser, donc on fait l'ajustement masse-rayon sur $[3,\, r_{\max}/2]$. Sur ce tirage, on obtient $D = 1{,}71$ par masse-rayon, $D = 1{,}70$ par rayon de giration et $D = 1{,}51$ par box-counting (plus sensible aux effets de taille finie sur une grille $401\times 401$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{dla_base.png}
+    \caption{Agrégat DLA de $5000$ particules, distribution des rayons comparée à $D\,a\,r^{D-1}$ et ajustement masse-rayon sur $[3,\, r_{\max}/2]$.}
+    \label{fig:base}
+\end{figure}
+
+Sur un seul agrégat, $D$ varie d'environ $\pm 0{,}05$ à $\pm 0{,}1$ selon le tirage. On a donc lancé $6$ agrégats indépendants de $3000$ particules. Sur chacun d'eux, on calcule $c(r)$ (comptage de paires autour de $300$ particules, ajustement sur $r \in [3, 27]$) et $D(R_g)$. Les résultats sont donnés sur la figure~\ref{fig:cr} avec l'erreur standard sur la moyenne ($\sigma/\sqrt{6}$ ; l'écart-type individuel entre tirages pour $D(R_g)$ vaut $\sigma \simeq 0{,}06$). On obtient $A = 0{,}333 \pm 0{,}012$ ($D = 1{,}67$) et $D(R_g) = 1{,}70 \pm 0{,}02$, en bon accord avec \citet{witten1983}.
+
+\begin{figure}[htbp]
+\begin{minipage}{0.45\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{correlation_table1.png}
+\end{minipage}\hfill
+\begin{minipage}{0.52\linewidth}
+    \centering
+    \small
+    \begin{tabular}{lcc}
+    \toprule
+    Grandeur & Article (1983) & Nos simulations \\
+    \midrule
+    $A$ & $0{,}343 \pm 0{,}004$ & $0{,}333 \pm 0{,}012$ \\
+    $D = 2 - A$ & $1{,}66$ & $1{,}67$ \\
+    $D$ ($R_g$) & $1{,}70 \pm 0{,}02$ & $1{,}70 \pm 0{,}02$ \\
+    \bottomrule
+    \end{tabular}
+\end{minipage}
+\caption{Fonction de corrélation $c(r)$ moyennée sur $6$ agrégats de $3000$ particules et comparaison avec la table~I de \citet{witten1983} (incertitudes $\sigma/\sqrt{6}$).}
+\label{fig:cr}
+\end{figure}
+
+On a aussi testé une probabilité de collage $s < 1$ pour $s = 1{,}0$, $0{,}5$ et $0{,}1$ sur $3000$ particules (figure~\ref{fig:univ}). Quand $s$ diminue, une particule rebondit plusieurs fois au contact de l'amas avant de se fixer, donc elle rentre davantage dans les creux et les branches deviennent plus épaisses sous une échelle $\lambda \sim 1/s$. À plus grande distance du c\oe{}ur, la pente de $c(r)$ reste proche de $-0{,}34$ ($-0{,}33$ sur $[10, 35]$ pour $s = 0{,}1$), et on retrouve ainsi le même comportement à grande échelle (on ne teste toutefois pas le réseau triangulaire de l'article).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{universalite_collage.png}
+    \caption{Agrégats de $3000$ particules pour $s = 1{,}0$, $0{,}5$ et $0{,}1$, et comparaison des courbes $c(r)$ avec la pente $-0{,}34$.}
+    \label{fig:univ}
+\end{figure}
+
+\section{Reproduction : écrantage et équation de Laplace}\label{s:ecran}
+
+Sur un agrégat de $2000$ particules, seules $6{,}3\,\%$ des particules de la deuxième moitié se collent dans $r < r_{\max,1}/2$. En injectant $20\,000$ sondes sans collage sur l'agrégat figé (figure~\ref{fig:ecran}), $46{,}5\,\%$ des arrivées se font dans le quart extérieur ($r > 3r_{\max}/4$). Les branches externes interceptent la majorité des marcheurs avant qu'ils atteignent l'intérieur.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{ecrantage.png}
+    \caption{Écrantage sur un agrégat de $2000$ particules : 1re vs 2e moitié, carte $\log_{10}(p)$ avec $20\,000$ sondes, et courbes cumulées.}
+    \label{fig:ecran}
+\end{figure}
+
+On a ensuite comparé les sondes à la résolution de l'équation de Laplace par méthode de Jacobi sur un agrégat de $1000$ particules ($r_{\max} = 48{,}1$, grille $201\times 201$, $R_{\text{ext}} = 98$, figure~\ref{fig:laplace}). Sur les $256$ sites recevant au moins $20$ impacts sur $50\,000$ sondes, le biais moyen est faible ($+1{,}6\,\%$), mais l'écart-type relatif vaut $14{,}3\,\%$ contre un bruit statistique attendu d'environ $10{,}7\,\%$. Il reste donc environ $\sqrt{14{,}3^2 - 10{,}7^2} \simeq 9{,}5\,\%$ d'écart supplémentaire. Cet écart pourrait venir du fait que Jacobi n'a pas totalement convergé après $5000$ itérations (résidu maximal $2{,}3\times 10^{-5}$) et que le bord externe $u = 1$ est placé assez près ($R_{\text{ext}} \simeq 2\,r_{\max}$), mais il faudrait relancer avec davantage d'itérations et une grille plus grande pour le vérifier directement.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{laplace_contre_marcheurs.png}
+    \caption{Comparaison Laplace (Jacobi) contre $50\,000$ marcheurs-sondes, carte du potentiel $u$ et distribution des probabilités sur le périmètre.}
+    \label{fig:laplace}
+\end{figure}
+
+\section{Prédictions de l'article : 3D, coupe, projection et gélification}\label{s:pred}
+
+La section~IV de \citet{witten1983} déduit plusieurs conséquences de l'invariance d'échelle (coupe, projection et gélification) et leur figure~9 résume l'évolution de la dimension fractale $D$ avec la dimension de l'espace $d$. Nous avons testé ces prédictions numériquement.
+
+\subsection*{DLA en 3D, coupe et projection}
+
+On a étendu la simulation sur un réseau cubique $201^3$ (6 voisins orthogonaux) pour $20\,000$ particules (figure~\ref{fig:dla3d}). Pour injecter uniformément sur la sphère de rayon $r_{\text{inj}} = r_{\max} + 5$ (et pour les sauts adaptatifs 3D de longueur $d - r_{\max} - 2$), on tire trois variables gaussiennes indépendantes qu'on normalise. Contrairement au cas 2D, la marche aléatoire 3D n'est pas récurrente, donc beaucoup plus de particules s'éloignent sans revenir ($45\,012$ lancées pour $20\,000$ collées).
+
+On obtient $D(R_g) = 2{,}47$, proche de la valeur $D \simeq 2{,}51$ \citep{meakin1983} reprise sur la figure~9 de \citet{witten1983} (comparée à nos deux points $d = 2$ et $d = 3$ dans le panneau en bas à droite de la figure~\ref{fig:dla3d}). On retrouve aussi les deux lois d'échelle prévues en section~IV, puisqu'une coupe plane (tranche d'épaisseur $5$ autour du centre) donne une dimension masse-rayon $D_{\text{coupe}} = 1{,}55$, proche de $D - 1 \simeq 1{,}47$ attendu pour l'intersection d'un fractal par un plan, et la densité de colonne moyenne sur la projection $(x,y)$ croît comme $\sigma(R) \propto R^{0{,}45}$, en accord avec $D - 2 \simeq 0{,}47$ (comme $D > 2$, l'ombre projetée devient opaque à grande taille).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{dla_3d.png}
+    \caption{DLA 3D ($20\,000$ particules) : vue 3D, projection sur $(x,y)$, coupe, courbe $R_g$, lois de puissance et comparaison $d = 2, 3$ (à rapprocher de la figure~9 de \citet{witten1983}).}
+    \label{fig:dla3d}
+\end{figure}
+
+\subsection*{Gélification multi-germes}
+
+En section~IV (équation~36), \citet{witten1983} prédisent la concentration au seuil de gel $c_{\text{gel}}$ pour des germes de concentration initiale $c_0$, car les amas de rayon $R$ se touchent quand $c_0\,R^d \sim 1$, et la concentration moyenne en particules vaut alors $c_{\text{gel}} \sim R^{D - d} \propto c_0^{1 - D/d}$. En deux dimensions ($d = 2$), l'exposant attendu vaut donc $(2 - D)/2$, soit environ $0{,}145$ pour $D = 1{,}71$ (et $0{,}15$ pour $D = 1{,}70$).
+
+Pour tester cette loi, on a simulé la croissance dans une boîte carrée de côté $L = 100$ contenant $n_{\text{germes}}$ graines initiales ($c_0 = n_{\text{germes}}/L^2$, figure~\ref{fig:gel}). On repère les amas connectés avec \texttt{scipy.ndimage.label}, et il y a ainsi gel lorsqu'un même amas relie deux bords opposés de la boîte, où $c_{\text{gel}}$ désigne la fraction de cases occupées à cet instant.
+
+Dans le modèle A (particules injectées une par une au hasard dans la boîte, moyenne sur 3 tirages par $c_0$), les amas finissent par se toucher et former un gel. L'ajustement $c_{\text{gel}} \propto c_0^\alpha$ donne une pente $\alpha = 0{,}056$, nettement inférieure à la prédiction $(2 - D)/2 \simeq 0{,}145$. Cet écart peut venir de la petite taille de la boîte ($L = 100$), du faible nombre de tirages ($3$ par point) et du fait que l'injection uniforme dans toute la boîte dépose directement des particules dans les creux entre branches, ce qui densifie les amas ($c_{\text{gel}}$ entre $0{,}42$ et $0{,}54$).
+
+On a aussi testé une variante hors de l'article (modèle B) où tous les monomères (concentration totale $0{,}3$) diffusent en même temps jusqu'à collage. Sur nos essais (un seul tirage pour $6$, $25$ et $100$ germes), aucun amas traversant ne se forme ($6$, $23$ et $76$ amas séparés subsistent). Les amas voisins semblent s'écranter entre eux et consommer les monomères avant de se toucher, mais il faudrait plus de tirages et d'autres concentrations pour conclure.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{gelification.png}
+    \caption{Gélification multi-germes ($L = 100$) : modèle A (un par un), essai du modèle B (diffusion simultanée à $c = 0{,}3$) et $c_{\text{gel}}$ en fonction de $c_0$ pour le modèle A (pente mesurée $0{,}056$ contre $(2 - D)/2 \simeq 0{,}145$).}
+    \label{fig:gel}
+\end{figure}
+
+\section{Extension : effet d'un courant}\label{s:res_courant}
+
+Au-delà de l'article, on a d'abord ajouté un courant uniforme dirigé vers le bas (figure~\ref{fig:courant} et table~\ref{t:courant}). L'agrégat pousse face au courant et le nombre de particules lancées augmente fortement avec $\varepsilon$, car les particules injectées en aval sont entraînées vers le bord de destruction.
+
+On peut relier l'évolution de $D(R_g)$ à la longueur caractéristique $\ell_c = 1/(2\varepsilon)$. À $\varepsilon = 0{,}05$, on a $\ell_c = 10$ mailles, donc aux petites échelles la diffusion reste importante, et la valeur $D = 1{,}69$ (contre $1{,}73$ à $\varepsilon = 0$) ne montre pas de hausse visible. Avec un seul tirage par valeur de $\varepsilon$, un écart de $0{,}04$ n'est pas significatif devant les fluctuations d'un tirage isolé ($\pm 0{,}05$ à $\pm 0{,}1$). En revanche, quand $\varepsilon$ monte à $0{,}2$ ($\ell_c = 2{,}5$) puis $0{,}6$ ($\ell_c = 0{,}83$), la marche reste aléatoire à l'échelle du pas (à $\varepsilon = 0{,}6$, les probabilités sont $0{,}4$ vers l'aval, $0{,}1$ vers l'amont et $0{,}25$ sur chaque côté), mais la dérive domine dès les grandes échelles, et ainsi l'agrégat se densifie et $D(R_g)$ atteint $1{,}80$ puis $1{,}99$. Ces valeurs sont à prendre avec prudence, car l'agrégat n'est plus isotrope et l'injection uniforme sur le cercle introduit un biais quand $\varepsilon > 0$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\linewidth]{courant_comparaison.png}
+    \caption{Agrégat de $4000$ particules avec courant vers le bas ($\varepsilon = 0{,}2$, même tirage que la table~\ref{t:courant} : $22\,679$ lancées, $D(R_g) = 1{,}80$) et courbe $R_g(n)$.}
+    \label{fig:courant}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+$\varepsilon$ & $0$ & $0{,}05$ & $0{,}2$ & $0{,}6$ \\
+\midrule
+$\ell_c = 1/(2\varepsilon)$ & $\infty$ & $10$ & $2{,}5$ & $0{,}83$ \\
+Particules lancées pour $4000$ collées & $4507$ & $11\,383$ & $22\,679$ & $27\,267$ \\
+$D$ (rayon de giration) & $1{,}73$ & $1{,}69$ & $1{,}80$ & $1{,}99$ \\
+\bottomrule
+\end{tabular}
+\caption{Nombre de particules lancées et $D(R_g)$ selon $\varepsilon$ (graine $42$, $4000$ particules).}\label{t:courant}
+\end{table}
+
+\section{Extension : obstacles et milieu poreux}\label{s:res_obs}
+
+La figure~\ref{fig:obstacles} présente quatre configurations d'obstacles réfléchissants sur grille $241\times 241$, avec un rocher (zone d'ombre derrière l'obstacle), une cage ouverte (les particules entrent peu dans la cavité, donc l'agrégat sort par l'ouverture), un mur avec fente et courant ($\varepsilon = 0{,}1$), et un milieu poreux à $25\,\%$ (arrêté au bord du disque d'obstacles à $r = 78$, $1756$ particules, $D(R_g) = 1{,}80$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\linewidth]{obstacles.png}
+    \caption{DLA avec obstacles réfléchissants (en gris) : rocher, cage ouverte, mur avec fente + courant et milieu poreux ($25\,\%$).}
+    \label{fig:obstacles}
+\end{figure}
+
+Sur la figure~\ref{fig:poreux}, on trace $D(R_g)$ selon la densité d'obstacles $p_{\text{obs}}$ (moyenne sur $3$ tirages par densité, arrêt à $r = 78$ ou $1500$ particules). Jusqu'à $p_{\text{obs}} = 0{,}20$, $D$ reste entre $1{,}67$ et $1{,}81$, car l'espace libre est encore bien connecté et les branches peuvent se développer dans toutes les directions presque comme en DLA libre. Au-delà, $D$ chute nettement et passe à $1{,}58 \pm 0{,}06$ à $0{,}30$, $1{,}42 \pm 0{,}05$ à $0{,}35$ et $1{,}32 \pm 0{,}01$ à $0{,}38$ (avec seulement $451$ à $651$ particules avant d'atteindre $r = 78$). À l'approche du seuil de percolation de sites sur réseau carré ($1 - p_c \simeq 0{,}407$, \citealp{stauffer1994}), il y a de moins en moins de chemins libres, donc les branches ne peuvent plus se ramifier sur les côtés et la dimension fractale baisse.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.56\linewidth]{obstacles_poreux_dimension.png}
+    \caption{Évolution de $D(R_g)$ selon la densité d'obstacles dans le milieu poreux (3 tirages par point).}
+    \label{fig:poreux}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusion}
+
+Dans ce projet, on a reproduit en 2D les principaux résultats de \citet{witten1983} ($A = 0{,}333 \pm 0{,}012$, $D(R_g) = 1{,}70 \pm 0{,}02$ sur 6 agrégats), ainsi que l'écrantage et le lien avec l'équation de Laplace. On a aussi testé leurs prédictions en 3D ($D = 2{,}47$, coupe et projection) et pour la gélification, puis ajouté un courant (qui fait pousser l'amas vers l'amont et augmente $D$ quand $\varepsilon$ est fort) et des obstacles (qui font baisser $D$ près du seuil de percolation).
+
+Les résultats restent limités par la taille des agrégats (quelques milliers de particules), le faible nombre de tirages (6 pour $c(r)$, 3 par densité en milieu poreux, 1 seul par valeur de $\varepsilon$ pour le courant et pour le modèle B) et la taille finie de la grille dans le test de Laplace.
+
+Le même lien entre diffusion et équation de Laplace apparaît dans d'autres systèmes physiques, comme les décharges électriques avec le modèle en $u^\eta$ de \citet{niemeyer1984}, les digitations visqueuses dans un fluide, ou la croissance de cristaux quand on ajoute une tension de surface.
+
+\renewcommand{\bibfont}{\small}
+\setlength{\bibsep}{3pt}
+\bibliographystyle{plainnat-fr}
+\bibliography{bibliography.bib}
+\addcontentsline{toc}{chapter}{\bibname}
+
+\clearpage
+\appendix
+\chapter{Annexe : extrait du code DLA 2D}\label{c:annexe}
+
+La boucle ci-dessous (adaptée de \texttt{premier\_code.py}) résume l'injection sur le cercle, le saut adaptatif, le test de collage sur les 4 voisins avec probabilité $s$ et la marche aléatoire sur réseau carré.
+
+\begin{lstlisting}[style=mypython,basicstyle=\ttfamily\scriptsize,caption=Boucle principale de simulation DLA 2D.]
+while len(rayons) < n_part:
+    r_spawn = rmax + 5.0
+    r_kill = 20.0 * r_spawn
+    if r_spawn + 3 >= c:
+        break
+    theta = random.uniform(0, 2 * np.pi)
+    x = int(c + r_spawn * np.cos(theta))
+    y = int(c + r_spawn * np.sin(theta))
+    while True:
+        d = np.sqrt((x - c) ** 2 + (y - c) ** 2)
+        if d > r_kill:
+            break
+        # grand saut quand on est loin de l'agregat
+        longueur = d - rmax - 2
+        if longueur >= 2:
+            theta = random.uniform(0, 2 * np.pi)
+            x = int(x + longueur * np.cos(theta))
+            y = int(y + longueur * np.sin(theta))
+            continue
+        if x < 1 or x >= taille - 1 or y < 1 or y >= taille - 1:
+            break
+        # contact avec l'un des 4 voisins
+        if (grille[x + 1, y] == 1 or grille[x - 1, y] == 1 or
+                grille[x, y + 1] == 1 or grille[x, y - 1] == 1):
+            if random.random() < s:
+                grille[x, y] = 1
+                pos.append((x, y))
+                r = np.sqrt((x - c) ** 2 + (y - c) ** 2)
+                rayons.append(r)
+                if r > rmax:
+                    rmax = r
+                break
+        # marche aleatoire sur les 4 directions
+        choix = random.randint(0, 3)
+        xn, yn = x, y
+        if choix == 0:
+            xn = x + 1
+        elif choix == 1:
+            xn = x - 1
+        elif choix == 2:
+            yn = y + 1
+        else:
+            yn = y - 1
+        if grille[xn, yn] == 1:
+            continue
+        x, y = xn, yn
+\end{lstlisting}
+
+\end{document}
